@@ -55,8 +55,8 @@ up: infra-up apps-up ## [GLOBAL] Start full stack (infra + all microservices)
 	@echo "---------------------------------------------------------------------"
 	@echo "Stack is running:"
 	@echo "  Keycloak:       http://localhost:8081 (Admin: admin/admin)"
-	@echo "  Auth Service:   http://localhost:8080 (Health: http://localhost:8080/actuator/health)"
-	@echo "  Course Service: http://localhost:8082 (Health: http://localhost:8082/actuator/health)"
+	@echo "  Auth Service:   http://localhost:8040 (Health: http://localhost:8040/actuator/health)"
+	@echo "  Course Service: http://localhost:8041 (Health: http://localhost:8041/actuator/health)"
 	@echo "---------------------------------------------------------------------"
 
 down: apps-down infra-down ## [GLOBAL] Stop and remove all containers (apps + infra)
@@ -103,11 +103,11 @@ ps: ## [GLOBAL] Check status of all containers (infra + applications)
 	@docker compose -f apps/docker-compose.yml ps
 
 health: ## [GLOBAL] Query health endpoints for all services
-	@echo "=== auth-service (8080) ==="
-	@curl -s http://localhost:8080/actuator/health | jq . || curl -i http://localhost:8080/actuator/health
+	@echo "=== auth-service (8040) ==="
+	@curl -s http://localhost:8040/actuator/health | jq . || curl -i http://localhost:8040/actuator/health
 	@echo ""
-	@echo "=== course-service (8082) ==="
-	@curl -s http://localhost:8082/actuator/health | jq . || curl -i http://localhost:8082/actuator/health
+	@echo "=== course-service (8041) ==="
+	@curl -s http://localhost:8041/actuator/health | jq . || curl -i http://localhost:8041/actuator/health
 
 # Application Compose generic targets
 apps-up: ## [GLOBAL] Start all application containers (or pass SERVICE=<name>)

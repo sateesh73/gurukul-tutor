@@ -18,7 +18,7 @@ spring:
           jwk-set-uri: http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8081}/realms/${KEYCLOAK_REALM:gurukul}/protocol/openid-connect/certs
 
 server:
-  port: 8080
+  port: 8040
 
 management:
   endpoints:

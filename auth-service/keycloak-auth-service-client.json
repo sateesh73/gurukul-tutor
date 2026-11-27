@@ -2,20 +2,20 @@
   "clientId": "auth-service",
   "name": "Auth Service",
   "description": "Auth service client for Gurukul Tutor application - integrates with Keycloak for user authentication and authorization",
-  "rootUrl": "http://localhost:8080",
-  "adminUrl": "http://localhost:8080",
-  "baseUrl": "http://localhost:8080",
+  "rootUrl": "http://localhost:8040",
+  "adminUrl": "http://localhost:8040",
+  "baseUrl": "http://localhost:8040",
   "surrogateAuthRequired": false,
   "enabled": true,
   "alwaysDisplayInConsole": true,
   "clientAuthenticatorType": "client-secret",
   "secret": "gurukul-auth-service-secret-change-me",
   "redirectUris": [
-    "http://localhost:8080/login/oauth2/code/keycloak",
-    "http://localhost:8080/*"
+    "http://localhost:8040/login/oauth2/code/keycloak",
+    "http://localhost:8040/*"
   ],
   "webOrigins": [
-    "http://localhost:8080",
+    "http://localhost:8040",
     "+"
   ],
   "notBefore": 0,
@@ -31,7 +31,7 @@
   "attributes": {
     "access.token.lifespan": "300",
     "pkce.code.challenge.method": "S256",
-    "post.logout.redirect.uris": "http://localhost:8080/*",
+    "post.logout.redirect.uris": "http://localhost:8040/*",
     "backchannel.logout.session.required": "true",
     "backchannel.logout.revoke.offline.tokens": "false"
   },

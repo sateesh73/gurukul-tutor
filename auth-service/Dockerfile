@@ -49,7 +49,7 @@ COPY --from=builder --chown=appuser:appuser /build/extracted/application/ ./
 
 USER appuser
 
-EXPOSE 8080
+EXPOSE 8040
 
 # Container-aware JVM flags + fast startup flags
 ENV JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom"

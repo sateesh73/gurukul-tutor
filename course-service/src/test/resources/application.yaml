@@ -1,9 +1,15 @@
 spring:
   application:
     name: course-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/gurukul}
+          jwk-set-uri: http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8081}/realms/${KEYCLOAK_REALM:gurukul}/protocol/openid-connect/certs
 
 server:
-  port: 8082
+  port: 8041
 
 management:
   endpoints:
