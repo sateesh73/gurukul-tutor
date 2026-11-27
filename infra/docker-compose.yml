@@ -52,8 +52,29 @@ services:
     networks:
       - gurukul-net
 
+  mongodb:
+    image: mongo:8
+    container_name: gurukul-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-courseuser}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-coursepass}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-coursedb}
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gurukul-net
+
 volumes:
   postgres-data:
+  mongo-data:
 
 networks:
   gurukul-net:

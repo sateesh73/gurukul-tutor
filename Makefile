@@ -23,7 +23,7 @@ help: ## Show this help message
 	@echo "GLOBAL COMMANDS (Affects all services and/or infrastructure):"
 	@awk 'BEGIN {FS = ":.*?## "} !/MAKEFILE_LIST/ && index($$2, "[GLOBAL]") {printf "  \033[36m%-25s\033[0m %s\n", $$1, substr($$2, 10)}' $(MAKEFILE_LIST) | sort
 	@echo ""
-	@echo "INFRASTRUCTURE COMMANDS (PostgreSQL & Keycloak):"
+	@echo "INFRASTRUCTURE COMMANDS (PostgreSQL, MongoDB & Keycloak):"
 	@awk 'BEGIN {FS = ":.*?## "} !/MAKEFILE_LIST/ && index($$2, "[INFRA]") {printf "  \033[36m%-25s\033[0m %s\n", $$1, substr($$2, 9)}' $(MAKEFILE_LIST) | sort
 	@echo ""
 	@echo "MICROSERVICE COMMANDS (Per-service lifecycle: <service>-<action>):"
@@ -54,9 +54,9 @@ help: ## Show this help message
 up: infra-up apps-up ## [GLOBAL] Start full stack (infra + all microservices)
 	@echo "---------------------------------------------------------------------"
 	@echo "Stack is running:"
-	@echo "  Keycloak:     http://localhost:8081 (Admin: admin/admin)"
-	@echo "  Auth Service: http://localhost:8080"
-	@echo "  Health Check: http://localhost:8080/actuator/health"
+	@echo "  Keycloak:       http://localhost:8081 (Admin: admin/admin)"
+	@echo "  Auth Service:   http://localhost:8080 (Health: http://localhost:8080/actuator/health)"
+	@echo "  Course Service: http://localhost:8082 (Health: http://localhost:8082/actuator/health)"
 	@echo "---------------------------------------------------------------------"
 
 down: apps-down infra-down ## [GLOBAL] Stop and remove all containers (apps + infra)
@@ -102,8 +102,12 @@ ps: ## [GLOBAL] Check status of all containers (infra + applications)
 	@echo "=== Application Containers ==="
 	@docker compose -f apps/docker-compose.yml ps
 
-health: ## [GLOBAL] Query auth-service health endpoint
+health: ## [GLOBAL] Query health endpoints for all services
+	@echo "=== auth-service (8080) ==="
 	@curl -s http://localhost:8080/actuator/health | jq . || curl -i http://localhost:8080/actuator/health
+	@echo ""
+	@echo "=== course-service (8082) ==="
+	@curl -s http://localhost:8082/actuator/health | jq . || curl -i http://localhost:8082/actuator/health
 
 # Application Compose generic targets
 apps-up: ## [GLOBAL] Start all application containers (or pass SERVICE=<name>)
@@ -128,9 +132,9 @@ else
 endif
 
 # ---------------------------------------------------------------------
-# Infrastructure Commands (PostgreSQL & Keycloak)
+# Infrastructure Commands (PostgreSQL, MongoDB & Keycloak)
 # ---------------------------------------------------------------------
-infra-up: ## [INFRA] Start infrastructure containers (PostgreSQL + Keycloak)
+infra-up: ## [INFRA] Start infrastructure containers (PostgreSQL + MongoDB + Keycloak)
 	docker compose -f infra/docker-compose.yml up -d
 
 infra-down: ## [INFRA] Stop infrastructure containers
