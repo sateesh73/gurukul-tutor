@@ -6,9 +6,7 @@ import com.gurukul.dto.CourseModuleDto;
 import com.gurukul.dto.EnrollmentProgressDto;
 import com.gurukul.dto.LessonDto;
 import com.gurukul.exception.ResourceNotFoundException;
-import com.gurukul.subscription.SubscriptionService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -28,14 +26,9 @@ class ProgressServiceImpl implements ProgressService {
 
     private final EnrollmentProgressRepository progressRepository;
     private final CourseService courseService;
-    private final SubscriptionService subscriptionService;
 
     @Override
     public EnrollmentProgressDto completeLesson(String userId, Long companyId, String courseId, String lessonId) {
-        if (!subscriptionService.hasAccessToCourse(userId, companyId, courseId)) {
-            throw new AccessDeniedException("Access denied: active subscription or course purchase required.");
-        }
-
         CourseDto course = courseService.findById(companyId, courseId, false);
         Set<String> allLessonIds = extractLessonIds(course);
         if (!allLessonIds.contains(lessonId)) {

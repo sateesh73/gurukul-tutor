@@ -261,7 +261,7 @@ class CourseControllerTest {
     }
 
     @Test
-    @DisplayName("Preview lessons are accessible to company students while paid lessons require subscription")
+    @DisplayName("Company student can access lesson content while cross-company student is forbidden")
     void shouldGateLessonContentAccess() throws Exception {
         CourseDto gatedCourse = courseService.create(1L, "teacher-1", new CreateCourseRequest(
                 "Gated-Course-" + System.nanoTime(),
@@ -275,22 +275,23 @@ class CourseControllerTest {
                 null,
                 null,
                 java.util.List.of(new CourseModuleDto("m1", "Mod 1", 1, java.util.List.of(
-                        new LessonDto("l-preview", "Free Preview", LessonType.VIDEO, 5, true),
-                        new LessonDto("l-paid", "Paid Lesson", LessonType.VIDEO, 25, false)
+                        new LessonDto("l-preview", "Free Preview", LessonType.VIDEO, 5, true)
                 )))
         ));
 
-        var studentJwt = jwt().jwt(j -> j.subject("student-gate").claim("company_id", 1L))
+        var company1Student = jwt().jwt(j -> j.subject("student-gate").claim("company_id", 1L))
+                .authorities(new SimpleGrantedAuthority("ROLE_STUDENT"));
+        var company2Student = jwt().jwt(j -> j.subject("student-other").claim("company_id", 2L))
                 .authorities(new SimpleGrantedAuthority("ROLE_STUDENT"));
 
         mockMvc.perform(get("/api/v1/courses/" + gatedCourse.courseId() + "/lessons/l-preview/content")
-                        .with(studentJwt))
+                        .with(company1Student))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.preview").value(true))
                 .andExpect(jsonPath("$.accessUrl").isNotEmpty());
 
-        mockMvc.perform(get("/api/v1/courses/" + gatedCourse.courseId() + "/lessons/l-paid/content")
-                        .with(studentJwt))
+        mockMvc.perform(get("/api/v1/courses/" + gatedCourse.courseId() + "/lessons/l-preview/content")
+                        .with(company2Student))
                 .andExpect(status().isForbidden());
 
         courseService.delete(1L, gatedCourse.courseId());

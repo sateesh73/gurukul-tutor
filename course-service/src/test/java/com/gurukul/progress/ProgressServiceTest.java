@@ -9,10 +9,8 @@ import com.gurukul.dto.CreateCourseRequest;
 import com.gurukul.dto.EnrollmentProgressDto;
 import com.gurukul.dto.LessonDto;
 import com.gurukul.dto.LessonType;
-import com.gurukul.dto.SubscribePackageRequest;
 import com.gurukul.dto.SubscriptionPackage;
 import com.gurukul.exception.ResourceNotFoundException;
-import com.gurukul.subscription.SubscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,15 +32,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ProgressServiceTest {
 
     private static final Long COMPANY_1 = 1L;
+    private static final Long COMPANY_2 = 2L;
 
     @Autowired
     private ProgressService progressService;
 
     @Autowired
     private CourseService courseService;
-
-    @Autowired
-    private SubscriptionService subscriptionService;
 
     @Autowired
     private MongoTemplate mongoTemplate;
@@ -52,7 +48,6 @@ class ProgressServiceTest {
     @BeforeEach
     void setUp() {
         mongoTemplate.dropCollection("courses");
-        mongoTemplate.dropCollection("subscriptions");
         mongoTemplate.dropCollection("enrollment_progress");
 
         courseWithLessons = courseService.create(COMPANY_1, new CreateCourseRequest(
@@ -75,7 +70,6 @@ class ProgressServiceTest {
     @DisplayName("Should track lesson progress and issue certificate when all lessons are completed")
     void shouldTrackProgressAndIssueCertificate() {
         String userId = "student-progress-1";
-        subscriptionService.subscribeToPackage(userId, COMPANY_1, new SubscribePackageRequest(SubscriptionPackage.GOLD, 30));
 
         EnrollmentProgressDto half = progressService.completeLesson(userId, COMPANY_1, courseWithLessons.courseId(), "l1");
         assertThat(half.progressPercent()).isEqualTo(50.0);
@@ -90,14 +84,12 @@ class ProgressServiceTest {
     }
 
     @Test
-    @DisplayName("Should reject lesson completion without active subscription/purchase or for unknown lesson")
-    void shouldRejectUnauthorizedOrInvalidLesson() {
-        String unsubscribed = "student-no-sub";
-        assertThatThrownBy(() -> progressService.completeLesson(unsubscribed, COMPANY_1, courseWithLessons.courseId(), "l1"))
+    @DisplayName("Should reject cross-company progress updates and unknown lessons")
+    void shouldRejectCrossCompanyOrInvalidLesson() {
+        assertThatThrownBy(() -> progressService.completeLesson("other-user", COMPANY_2, courseWithLessons.courseId(), "l1"))
                 .isInstanceOf(AccessDeniedException.class);
 
-        subscriptionService.subscribeToPackage(unsubscribed, COMPANY_1, new SubscribePackageRequest(SubscriptionPackage.GOLD, 30));
-        assertThatThrownBy(() -> progressService.completeLesson(unsubscribed, COMPANY_1, courseWithLessons.courseId(), "unknown-lesson"))
+        assertThatThrownBy(() -> progressService.completeLesson("student-1", COMPANY_1, courseWithLessons.courseId(), "unknown-lesson"))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 }

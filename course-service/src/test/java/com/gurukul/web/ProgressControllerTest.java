@@ -8,9 +8,7 @@ import com.gurukul.dto.CourseStatus;
 import com.gurukul.dto.CreateCourseRequest;
 import com.gurukul.dto.LessonDto;
 import com.gurukul.dto.LessonType;
-import com.gurukul.dto.SubscribePackageRequest;
 import com.gurukul.dto.SubscriptionPackage;
-import com.gurukul.subscription.SubscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,9 +42,6 @@ class ProgressControllerTest {
     private CourseService courseService;
 
     @Autowired
-    private SubscriptionService subscriptionService;
-
-    @Autowired
     private MongoTemplate mongoTemplate;
 
     private CourseDto course;
@@ -54,7 +49,6 @@ class ProgressControllerTest {
     @BeforeEach
     void setUp() {
         mongoTemplate.dropCollection("courses");
-        mongoTemplate.dropCollection("subscriptions");
         mongoTemplate.dropCollection("enrollment_progress");
 
         course = courseService.create(1L, new CreateCourseRequest(
@@ -73,16 +67,16 @@ class ProgressControllerTest {
     }
 
     @Test
-    @DisplayName("Subscribed student can complete lesson via API and earn certificate")
+    @DisplayName("Company student can complete lesson via API and earn certificate while cross-company is forbidden")
     void shouldCompleteLessonAndEarnCertificate() throws Exception {
         var studentJwt = jwt().jwt(j -> j.subject("student-api-1").claim("company_id", 1L))
                 .authorities(new SimpleGrantedAuthority("ROLE_STUDENT"));
+        var otherCompanyJwt = jwt().jwt(j -> j.subject("student-api-2").claim("company_id", 2L))
+                .authorities(new SimpleGrantedAuthority("ROLE_STUDENT"));
 
         mockMvc.perform(post("/api/v1/progress/courses/" + course.courseId() + "/lessons/l1/complete")
-                        .with(studentJwt))
+                        .with(otherCompanyJwt))
                 .andExpect(status().isForbidden());
-
-        subscriptionService.subscribeToPackage("student-api-1", 1L, new SubscribePackageRequest(SubscriptionPackage.SILVER, 30));
 
         mockMvc.perform(post("/api/v1/progress/courses/" + course.courseId() + "/lessons/l1/complete")
                         .with(studentJwt))

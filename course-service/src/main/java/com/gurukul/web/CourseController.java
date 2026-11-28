@@ -10,7 +10,6 @@ import com.gurukul.dto.LessonDto;
 import com.gurukul.dto.SubscriptionPackage;
 import com.gurukul.exception.ResourceNotFoundException;
 import com.gurukul.security.UserContext;
-import com.gurukul.subscription.SubscriptionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -18,7 +17,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
@@ -39,7 +37,6 @@ import java.util.UUID;
 public class CourseController {
 
     private final CourseService courseService;
-    private final SubscriptionService subscriptionService;
 
     @PostMapping
     @PreAuthorize("hasRole('TEACHER')")
@@ -133,15 +130,10 @@ public class CourseController {
             @PathVariable String courseId,
             @PathVariable String lessonId) {
         Long companyId = UserContext.requireCompanyId(authentication);
-        String userId = UserContext.extractUserId(authentication);
         boolean isStaff = UserContext.hasStaffRole(authentication);
 
         CourseDto course = courseService.findById(companyId, courseId, isStaff);
         LessonDto lesson = findLesson(course, lessonId);
-
-        if (!lesson.preview() && !isStaff && !subscriptionService.hasAccessToCourse(userId, companyId, courseId)) {
-            throw new AccessDeniedException("Access denied: active subscription or course purchase required to access lesson content.");
-        }
 
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(15);
         String signedUrl = "/media/" + companyId + "/" + courseId + "/" + lessonId

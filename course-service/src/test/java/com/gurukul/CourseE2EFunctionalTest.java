@@ -1,12 +1,13 @@
 package com.gurukul;
 
-import com.gurukul.dto.CourseAccessResponse;
 import com.gurukul.dto.CourseDto;
+import com.gurukul.dto.CourseModuleDto;
+import com.gurukul.dto.CourseStatus;
 import com.gurukul.dto.CreateCourseRequest;
-import com.gurukul.dto.SubscribePackageRequest;
-import com.gurukul.dto.SubscriptionDto;
+import com.gurukul.dto.EnrollmentProgressDto;
+import com.gurukul.dto.LessonDto;
+import com.gurukul.dto.LessonType;
 import com.gurukul.dto.SubscriptionPackage;
-import com.gurukul.dto.SubscriptionStatus;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,13 +33,13 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * End-to-end functional test using real Keycloak users with company_id claims (real signed JWTs)
+ * End-to-end functional test for course-service using real Keycloak users with company_id claims
  * and real MongoDB via Testcontainers over HTTP.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration.class)
-@DisplayName("End-to-End Functional Tests with Real Keycloak Users & MongoDB")
-class CourseSubscriptionE2EFunctionalTest {
+@DisplayName("End-to-End Course Functional Tests with Real Keycloak Users & MongoDB")
+class CourseE2EFunctionalTest {
 
     @LocalServerPort
     private int port;
@@ -69,11 +70,8 @@ class CourseSubscriptionE2EFunctionalTest {
 
         createDirectGrantClientWithCompanyMapper(kcBase, adminToken, "course-e2e-client");
 
-        // Company 1 users
         createUserWithRoleAndCompany(kcBase, adminToken, "teacher1", "pass123", "TEACHER", "1");
         student1SubUuid = createUserWithRoleAndCompany(kcBase, adminToken, "student1", "pass123", "STUDENT", "1");
-
-        // Company 2 users
         createUserWithRoleAndCompany(kcBase, adminToken, "teacher2", "pass123", "TEACHER", "2");
         createUserWithRoleAndCompany(kcBase, adminToken, "student2", "pass123", "STUDENT", "2");
 
@@ -88,89 +86,59 @@ class CourseSubscriptionE2EFunctionalTest {
     }
 
     @Test
-    @DisplayName("Full E2E: company isolation, real Keycloak users, role enforcement, package access, standalone purchase")
-    void fullEndToEndCourseAndSubscriptionFlow() throws Exception {
+    @DisplayName("Full E2E: company isolation, real Keycloak users, role enforcement, curriculum, and progress")
+    void fullEndToEndCourseFlow() throws Exception {
         mongoTemplate.dropCollection("courses");
-        mongoTemplate.dropCollection("subscriptions");
+        mongoTemplate.dropCollection("enrollment_progress");
 
         String baseUrl = "http://localhost:" + port;
 
         // 1. Unauthenticated request -> 401
         assertThat(sendGet(baseUrl + "/api/v1/courses", null).statusCode()).isEqualTo(401);
 
-        // 2. Student (access level 4) cannot create a course -> 403
+        // 2. Student cannot create a course -> 403
         CreateCourseRequest forbiddenReq = new CreateCourseRequest("Blocked Course", "No perm", new BigDecimal("10.00"), SubscriptionPackage.SILVER);
         assertThat(sendPost(baseUrl + "/api/v1/courses", student1Token, forbiddenReq).statusCode()).isEqualTo(403);
 
-        // 3. Company 1 Teacher creates SILVER, GOLD, PLATINUM, and NONE (standalone) courses
-        CourseDto c1Silver = createCourse(baseUrl, teacher1Token, "C1 Silver", SubscriptionPackage.SILVER);
-        CourseDto c1Gold = createCourse(baseUrl, teacher1Token, "C1 Gold", SubscriptionPackage.GOLD);
-        CourseDto c1Platinum = createCourse(baseUrl, teacher1Token, "C1 Platinum", SubscriptionPackage.PLATINUM);
-        CourseDto c1Standalone = createCourse(baseUrl, teacher1Token, "C1 Standalone", SubscriptionPackage.NONE);
-        assertThat(c1Silver.companyId()).isEqualTo(1L);
+        // 3. Company 1 Teacher creates a published course with lessons
+        CreateCourseRequest courseReq = new CreateCourseRequest(
+                "C1 Java Mastery",
+                "Full Java course",
+                new BigDecimal("49.99"),
+                SubscriptionPackage.GOLD,
+                CourseStatus.PUBLISHED,
+                "Programming",
+                "All",
+                List.of("Java"),
+                null,
+                null,
+                List.of(new CourseModuleDto("m1", "Module 1", 1, List.of(
+                        new LessonDto("l1", "Intro", LessonType.VIDEO, 10, true)
+                )))
+        );
+        HttpResponse<String> createResp = sendPost(baseUrl + "/api/v1/courses", teacher1Token, courseReq);
+        assertThat(createResp.statusCode()).isEqualTo(201);
+        CourseDto c1Course = MAPPER.readValue(createResp.body(), CourseDto.class);
+        assertThat(c1Course.companyId()).isEqualTo(1L);
 
-        // 4. Company 2 Teacher creates Company 2's own GOLD course
-        CourseDto c2Gold = createCourse(baseUrl, teacher2Token, "C2 Gold", SubscriptionPackage.GOLD);
-        assertThat(c2Gold.companyId()).isEqualTo(2L);
+        // 4. Company 2 Teacher creates Company 2's course
+        HttpResponse<String> c2Resp = sendPost(baseUrl + "/api/v1/courses", teacher2Token,
+                new CreateCourseRequest("C2 Python", "Python", new BigDecimal("39.00"), SubscriptionPackage.SILVER));
+        assertThat(c2Resp.statusCode()).isEqualTo(201);
 
-        // 5. Company 2 Student CANNOT view or purchase Company 1's courses -> 403
-        assertThat(sendGet(baseUrl + "/api/v1/courses/" + c1Gold.courseId(), student2Token).statusCode()).isEqualTo(403);
-        assertThat(sendPost(baseUrl + "/api/v1/subscriptions/courses/" + c1Standalone.courseId(), student2Token, null).statusCode()).isEqualTo(403);
+        // 5. Company 2 Student CANNOT view Company 1's course -> 403
+        assertThat(sendGet(baseUrl + "/api/v1/courses/" + c1Course.courseId(), student2Token).statusCode()).isEqualTo(403);
 
-        // 6. Company 1 Student subscribes to Company 1's GOLD package
-        HttpResponse<String> subResp = sendPost(baseUrl + "/api/v1/subscriptions/packages",
-                student1Token, new SubscribePackageRequest(SubscriptionPackage.GOLD, 30));
-        assertThat(subResp.statusCode()).isEqualTo(201);
-        SubscriptionDto subscription = MAPPER.readValue(subResp.body(), SubscriptionDto.class);
-
-        assertThat(subscription.userId()).isEqualTo(student1SubUuid);
-        assertThat(subscription.companyId()).isEqualTo(1L);
-        assertThat(subscription.activePackage()).isEqualTo(SubscriptionPackage.GOLD);
-        assertThat(subscription.status()).isEqualTo(SubscriptionStatus.ACTIVE);
-
-        // 7. Company 1 Student sees only Company 1's SILVER + GOLD courses (NOT C1 Platinum, NOT C1 Standalone, NOT C2 Gold)
-        assertThat(getAccessibleCourses(baseUrl, student1Token))
-                .extracting(CourseDto::courseId)
-                .containsExactlyInAnyOrder(c1Silver.courseId(), c1Gold.courseId());
-
-        // 8. Company 2 Student subscribes to Company 2's GOLD package -> sees ONLY Company 2's GOLD course
-        assertThat(sendPost(baseUrl + "/api/v1/subscriptions/packages",
-                student2Token, new SubscribePackageRequest(SubscriptionPackage.GOLD, 30)).statusCode()).isEqualTo(201);
-        assertThat(getAccessibleCourses(baseUrl, student2Token))
-                .extracting(CourseDto::courseId)
-                .containsExactly(c2Gold.courseId());
-
-        // 9. Company 1 Student purchases Company 1's standalone course
-        assertThat(checkAccess(baseUrl, student1Token, c1Standalone.courseId())).isFalse();
-        assertThat(sendPost(baseUrl + "/api/v1/subscriptions/courses/" + c1Standalone.courseId(),
-                student1Token, null).statusCode()).isEqualTo(201);
-        assertThat(checkAccess(baseUrl, student1Token, c1Standalone.courseId())).isTrue();
-        assertThat(checkAccess(baseUrl, student1Token, c1Platinum.courseId())).isFalse();
-
-        // 10. Cancel Company 1 Student's package -> standalone remains accessible
-        assertThat(sendDelete(baseUrl + "/api/v1/subscriptions/packages", student1Token).statusCode()).isEqualTo(200);
-        assertThat(getAccessibleCourses(baseUrl, student1Token))
-                .extracting(CourseDto::courseId)
-                .containsExactly(c1Standalone.courseId());
-    }
-
-    private CourseDto createCourse(String baseUrl, String token, String name, SubscriptionPackage pkg) throws Exception {
-        HttpResponse<String> resp = sendPost(baseUrl + "/api/v1/courses", token,
-                new CreateCourseRequest(name, "E2E course", new BigDecimal("29.99"), pkg));
-        assertThat(resp.statusCode()).isEqualTo(201);
-        return MAPPER.readValue(resp.body(), CourseDto.class);
-    }
-
-    private List<CourseDto> getAccessibleCourses(String baseUrl, String token) throws Exception {
-        HttpResponse<String> resp = sendGet(baseUrl + "/api/v1/subscriptions/me/courses", token);
-        assertThat(resp.statusCode()).isEqualTo(200);
-        return MAPPER.readValue(resp.body(), new TypeReference<>() {});
-    }
-
-    private boolean checkAccess(String baseUrl, String token, String courseId) throws Exception {
-        HttpResponse<String> resp = sendGet(baseUrl + "/api/v1/subscriptions/me/courses/" + courseId + "/access", token);
-        assertThat(resp.statusCode()).isEqualTo(200);
-        return MAPPER.readValue(resp.body(), CourseAccessResponse.class).hasAccess();
+        // 6. Company 1 Student can view Company 1's course and complete lesson to earn certificate
+        assertThat(sendGet(baseUrl + "/api/v1/courses/" + c1Course.courseId(), student1Token).statusCode()).isEqualTo(200);
+        HttpResponse<String> progResp = sendPost(
+                baseUrl + "/api/v1/progress/courses/" + c1Course.courseId() + "/lessons/l1/complete",
+                student1Token, null);
+        assertThat(progResp.statusCode()).isEqualTo(200);
+        EnrollmentProgressDto progress = MAPPER.readValue(progResp.body(), EnrollmentProgressDto.class);
+        assertThat(progress.userId()).isEqualTo(student1SubUuid);
+        assertThat(progress.completed()).isTrue();
+        assertThat(progress.certificateId()).startsWith("CERT-");
     }
 
     private static HttpResponse<String> sendGet(String url, String token) throws Exception {
@@ -185,12 +153,6 @@ class CourseSubscriptionE2EFunctionalTest {
                 .uri(URI.create(url))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json));
-        if (token != null) builder.header("Authorization", "Bearer " + token);
-        return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-    }
-
-    private static HttpResponse<String> sendDelete(String url, String token) throws Exception {
-        HttpRequest.Builder builder = HttpRequest.newBuilder().uri(URI.create(url)).DELETE();
         if (token != null) builder.header("Authorization", "Bearer " + token);
         return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
