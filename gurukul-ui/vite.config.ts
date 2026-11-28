@@ -7,6 +7,7 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
+      '/realms': 'http://localhost:8081',
       '/api/v1/auth': 'http://localhost:8040',
       '/api/v1/users': 'http://localhost:8040',
       '/api/v1/companies': 'http://localhost:8040',
