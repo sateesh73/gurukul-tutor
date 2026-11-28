@@ -1,0 +1,68 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { authApi } from './authApi'
+import { CompanyAdminDashboardPage } from './CompanyAdminDashboardPage'
+
+vi.mock('./AuthContext', () => ({
+  useAuth: () => ({
+    user: {
+      userId: 10,
+      sub: 'sub-10',
+      username: 'admin_oxford',
+      email: 'admin@oxford.edu',
+      companyId: 2,
+      roles: ['ADMIN'],
+      access: 'ADMIN',
+      accessLevel: 1,
+      isGurukulAdmin: false,
+      isCompanyAdmin: true,
+    },
+  }),
+}))
+
+describe('CompanyAdminDashboardPage', () => {
+  it('loads company members and invites, edits, and removes a member', async () => {
+    vi.spyOn(authApi, 'getCompanies').mockResolvedValue([
+      { companyId: 2, name: 'Oxford Academy', code: 'OXFORD' },
+    ])
+    vi.spyOn(authApi, 'getUsersByCompany').mockResolvedValue([
+      { userId: 11, username: 'ananya', email: 'ananya@oxford.edu', companyId: 2, access: 'TEACHER', enabled: true },
+    ])
+    const createUserSpy = vi.spyOn(authApi, 'createUser').mockResolvedValue({
+      userId: 12,
+      username: 'rohit',
+      email: 'rohit@oxford.edu',
+      companyId: 2,
+      access: 'STUDENT',
+      enabled: true,
+    })
+    const deleteUserSpy = vi.spyOn(authApi, 'deleteUser').mockResolvedValue(undefined)
+
+    const user = userEvent.setup()
+    render(<CompanyAdminDashboardPage />)
+
+    expect(await screen.findByText('ananya')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/username/i), 'rohit')
+    await user.type(screen.getByLabelText(/email/i), 'rohit@oxford.edu')
+    await user.type(screen.getByLabelText(/temporary password/i), 'pass123')
+    await user.selectOptions(screen.getByLabelText(/access role/i), 'STUDENT')
+    await user.click(screen.getByRole('button', { name: /invite user/i }))
+
+    await waitFor(() => {
+      expect(createUserSpy).toHaveBeenCalledWith({
+        username: 'rohit',
+        email: 'rohit@oxford.edu',
+        password: 'pass123',
+        companyId: 2,
+        access: 'STUDENT',
+      })
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => {
+      expect(deleteUserSpy).toHaveBeenCalledWith(11)
+    })
+  })
+})

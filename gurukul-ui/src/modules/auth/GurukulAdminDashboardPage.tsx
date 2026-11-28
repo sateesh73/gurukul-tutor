@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ApiError } from '../../shared/api/apiClient'
 import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
@@ -11,12 +11,13 @@ export function GurukulAdminDashboardPage() {
   const [companies, setCompanies] = useState<CompanyDto[]>([])
   const [users, setUsers] = useState<UserDto[]>([])
   const [loading, setLoading] = useState(true)
+  const [editingCompanyId, setEditingCompanyId] = useState<number | null>(null)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [saving, setSaving] = useState(false)
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
@@ -31,25 +32,70 @@ export function GurukulAdminDashboardPage() {
     } finally {
       setLoading(false)
     }
-  }
-
-  useEffect(() => {
-    loadData()
   }, [])
 
-  const handleCreateCompany = async (e: FormEvent) => {
+  useEffect(() => {
+    void loadData()
+  }, [loadData])
+
+  const resetForm = () => {
+    setEditingCompanyId(null)
+    setName('')
+    setCode('')
+  }
+
+  const handleSaveCompany = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    setCreating(true)
+    setSaving(true)
     try {
-      await authApi.createCompany({ name: name.trim(), code: code.trim().toUpperCase() })
-      setName('')
-      setCode('')
+      const payload = { name: name.trim(), code: code.trim().toUpperCase() }
+      if (editingCompanyId !== null) {
+        await authApi.updateCompany(editingCompanyId, payload)
+      } else {
+        await authApi.createCompany(payload)
+      }
+      resetForm()
       await loadData()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to register company')
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : editingCompanyId !== null
+            ? 'Failed to update company'
+            : 'Failed to register company',
+      )
     } finally {
-      setCreating(false)
+      setSaving(false)
+    }
+  }
+
+  const handleEditCompany = (company: CompanyDto) => {
+    setEditingCompanyId(company.companyId)
+    setName(company.name)
+    setCode(company.code)
+  }
+
+  const handleDeleteCompany = async (companyId: number) => {
+    setError(null)
+    try {
+      await authApi.deleteCompany(companyId)
+      if (editingCompanyId === companyId) {
+        resetForm()
+      }
+      await loadData()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to delete company')
+    }
+  }
+
+  const handleDeleteUser = async (userId: number) => {
+    setError(null)
+    try {
+      await authApi.deleteUser(userId)
+      await loadData()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to delete user')
     }
   }
 
@@ -112,6 +158,7 @@ export function GurukulAdminDashboardPage() {
                   <th className="px-6 py-3">ID</th>
                   <th className="px-6 py-3">Institution Name</th>
                   <th className="px-6 py-3">Code</th>
+                  <th className="px-6 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant/40">
@@ -122,11 +169,31 @@ export function GurukulAdminDashboardPage() {
                     <td className="px-6 py-3.5">
                       <Badge tone={c.companyId === 1 ? 'brand' : 'neutral'}>{c.code}</Badge>
                     </td>
+                    <td className="px-6 py-3.5 text-right space-x-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="px-2.5 py-1 text-xs"
+                        onClick={() => handleEditCompany(c)}
+                      >
+                        Edit
+                      </Button>
+                      {c.companyId !== 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="px-2.5 py-1 text-xs text-danger"
+                          onClick={() => handleDeleteCompany(c.companyId)}
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </td>
                   </tr>
                 ))}
                 {!loading && companies.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="px-6 py-8 text-center text-ink-muted">
+                    <td colSpan={4} className="px-6 py-8 text-center text-ink-muted">
                       No companies registered yet.
                     </td>
                   </tr>
@@ -136,13 +203,17 @@ export function GurukulAdminDashboardPage() {
           </div>
         </Card>
 
-        {/* Register Company Form */}
+        {/* Register / Edit Company Form */}
         <Card>
-          <h2 className="font-display text-lg font-semibold text-ink">Register Company</h2>
+          <h2 className="font-display text-lg font-semibold text-ink">
+            {editingCompanyId !== null ? `Edit Company #${editingCompanyId}` : 'Register Company'}
+          </h2>
           <p className="mt-1 text-xs text-ink-muted">
-            Auto-provisions an initial Company Admin user via <span className="font-mono">CompanyCreatedEvent</span>.
+            {editingCompanyId !== null
+              ? 'Update institution name or code.'
+              : 'Auto-provisions an initial Company Admin user for the institution.'}
           </p>
-          <form onSubmit={handleCreateCompany} className="mt-5 space-y-4">
+          <form onSubmit={handleSaveCompany} className="mt-5 space-y-4">
             <Input
               label="Institution Name"
               placeholder="e.g. Stanford Coaching"
@@ -157,12 +228,73 @@ export function GurukulAdminDashboardPage() {
               onChange={(e) => setCode(e.target.value)}
               required
             />
-            <Button type="submit" className="w-full" disabled={creating}>
-              {creating ? 'Registering...' : 'Register Company'}
-            </Button>
+            <div className="flex gap-2">
+              <Button type="submit" className="flex-1" disabled={saving}>
+                {saving
+                  ? 'Saving...'
+                  : editingCompanyId !== null
+                    ? 'Update Company'
+                    : 'Register Company'}
+              </Button>
+              {editingCompanyId !== null && (
+                <Button type="button" variant="outline" onClick={resetForm}>
+                  Cancel
+                </Button>
+              )}
+            </div>
           </form>
         </Card>
       </div>
+
+      {/* Platform Users Table */}
+      <Card className="overflow-hidden p-0">
+        <div className="px-6 py-4 border-b border-outline-variant/60 flex items-center justify-between">
+          <h2 className="font-display text-lg font-semibold text-ink">Platform Users</h2>
+          <span className="font-mono text-xs text-ink-muted">{users.length} total</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-surface-low text-xs font-semibold text-ink-muted">
+              <tr>
+                <th className="px-6 py-3">Username</th>
+                <th className="px-6 py-3">Email</th>
+                <th className="px-6 py-3">Company</th>
+                <th className="px-6 py-3">Role</th>
+                <th className="px-6 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-outline-variant/40">
+              {users.map((u) => (
+                <tr key={u.userId} className="hover:bg-surface-low/50 transition-colors">
+                  <td className="px-6 py-3.5 font-medium text-ink">{u.username}</td>
+                  <td className="px-6 py-3.5 text-ink-muted">{u.email}</td>
+                  <td className="px-6 py-3.5 font-mono text-xs">#{u.companyId}</td>
+                  <td className="px-6 py-3.5">
+                    <Badge tone={u.access === 'ADMIN' ? 'brand' : 'neutral'}>{u.access}</Badge>
+                  </td>
+                  <td className="px-6 py-3.5 text-right">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="px-2.5 py-1 text-xs text-danger"
+                      onClick={() => handleDeleteUser(u.userId)}
+                    >
+                      Delete
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {!loading && users.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-6 py-8 text-center text-ink-muted">
+                    No platform users found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
     </div>
   )
 }

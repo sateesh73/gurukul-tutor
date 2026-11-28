@@ -6,8 +6,8 @@ import { GurukulAdminDashboardPage } from './modules/auth/GurukulAdminDashboardP
 import { LoginPage } from './modules/auth/LoginPage'
 import { ProtectedRoute } from './modules/auth/ProtectedRoute'
 import { SignUpPage } from './modules/auth/SignUpPage'
-import { CoursesPage } from './pages/CoursesPage'
-import { SubscriptionsPage } from './pages/SubscriptionsPage'
+import { CoursesPage } from './modules/course/CoursesPage'
+import { SubscriptionsPage } from './modules/subscription/SubscriptionsPage'
 import { DashboardLayout } from './shared/layout/DashboardLayout'
 import { ThemeProvider } from './shared/theme/ThemeProvider'
 

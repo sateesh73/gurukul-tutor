@@ -38,10 +38,23 @@ export const authApi = {
   createCompany: (req: CreateCompanyRequest) =>
     apiClient.post<CompanyDto>('/api/v1/companies', req),
 
+  updateCompany: (id: number, req: CreateCompanyRequest) =>
+    apiClient.put<CompanyDto>(`/api/v1/companies/${id}`, req),
+
+  deleteCompany: (id: number) =>
+    apiClient.delete<void>(`/api/v1/companies/${id}`),
+
   getUsers: () => apiClient.get<UserDto[]>('/api/v1/users'),
+
+  getUserById: (id: number) => apiClient.get<UserDto>(`/api/v1/users/${id}`),
 
   getUsersByCompany: (companyId: number) =>
     apiClient.get<UserDto[]>(`/api/v1/users/company/${companyId}`),
 
   createUser: (req: CreateUserRequest) => apiClient.post<UserDto>('/api/v1/users', req),
+
+  updateUser: (id: number, req: CreateUserRequest) =>
+    apiClient.put<UserDto>(`/api/v1/users/${id}`, req),
+
+  deleteUser: (id: number) => apiClient.delete<void>(`/api/v1/users/${id}`),
 }

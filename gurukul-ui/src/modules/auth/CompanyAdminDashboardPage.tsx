@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ApiError } from '../../shared/api/apiClient'
 import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
@@ -15,15 +15,16 @@ export function CompanyAdminDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const [editingUserId, setEditingUserId] = useState<number | null>(null)
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [access, setAccess] = useState<AccessRole>('TEACHER')
-  const [inviting, setInviting] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const companyId = user?.companyId
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!companyId) return
     setLoading(true)
     setError(null)
@@ -39,33 +40,71 @@ export function CompanyAdminDashboardPage() {
     } finally {
       setLoading(false)
     }
-  }
-
-  useEffect(() => {
-    loadData()
   }, [companyId])
 
-  const handleInviteUser = async (e: FormEvent) => {
+  useEffect(() => {
+    void loadData()
+  }, [loadData])
+
+  const resetForm = () => {
+    setEditingUserId(null)
+    setUsername('')
+    setEmail('')
+    setPassword('')
+    setAccess('TEACHER')
+  }
+
+  const handleSaveUser = async (e: FormEvent) => {
     e.preventDefault()
     if (!companyId) return
     setError(null)
-    setInviting(true)
+    setSaving(true)
     try {
-      await authApi.createUser({
+      const payload = {
         username: username.trim(),
         email: email.trim(),
         password,
         companyId,
         access,
-      })
-      setUsername('')
-      setEmail('')
-      setPassword('')
+      }
+      if (editingUserId !== null) {
+        await authApi.updateUser(editingUserId, payload)
+      } else {
+        await authApi.createUser(payload)
+      }
+      resetForm()
       await loadData()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to invite user')
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : editingUserId !== null
+            ? 'Failed to update member'
+            : 'Failed to invite user',
+      )
     } finally {
-      setInviting(false)
+      setSaving(false)
+    }
+  }
+
+  const handleEditMember = (member: UserDto) => {
+    setEditingUserId(member.userId)
+    setUsername(member.username)
+    setEmail(member.email)
+    setPassword('')
+    setAccess(member.access)
+  }
+
+  const handleDeleteMember = async (userId: number) => {
+    setError(null)
+    try {
+      await authApi.deleteUser(userId)
+      if (editingUserId === userId) {
+        resetForm()
+      }
+      await loadData()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to remove member')
     }
   }
 
@@ -134,6 +173,7 @@ export function CompanyAdminDashboardPage() {
                   <th className="px-6 py-3">Email</th>
                   <th className="px-6 py-3">Role</th>
                   <th className="px-6 py-3">Status</th>
+                  <th className="px-6 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant/40">
@@ -149,11 +189,29 @@ export function CompanyAdminDashboardPage() {
                         {m.enabled ? 'Active' : 'Disabled'}
                       </Badge>
                     </td>
+                    <td className="px-6 py-3.5 text-right space-x-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="px-2.5 py-1 text-xs"
+                        onClick={() => handleEditMember(m)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="px-2.5 py-1 text-xs text-danger"
+                        onClick={() => handleDeleteMember(m.userId)}
+                      >
+                        Remove
+                      </Button>
+                    </td>
                   </tr>
                 ))}
                 {!loading && members.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-6 py-8 text-center text-ink-muted">
+                    <td colSpan={5} className="px-6 py-8 text-center text-ink-muted">
                       No members found in your company.
                     </td>
                   </tr>
@@ -163,13 +221,15 @@ export function CompanyAdminDashboardPage() {
           </div>
         </Card>
 
-        {/* Invite Member Form */}
+        {/* Invite / Edit Member Form */}
         <Card>
-          <h2 className="font-display text-lg font-semibold text-ink">Invite Member</h2>
+          <h2 className="font-display text-lg font-semibold text-ink">
+            {editingUserId !== null ? `Edit Member #${editingUserId}` : 'Invite Member'}
+          </h2>
           <p className="mt-1 text-xs text-ink-muted">
-            New accounts are automatically bound to <span className="font-mono">company_id: {companyId}</span>.
+            Accounts are bound to <span className="font-mono">company_id: {companyId}</span>.
           </p>
-          <form onSubmit={handleInviteUser} className="mt-5 space-y-4">
+          <form onSubmit={handleSaveUser} className="mt-5 space-y-4">
             <Input
               label="Username"
               placeholder="e.g. ananya.teacher"
@@ -186,7 +246,7 @@ export function CompanyAdminDashboardPage() {
               required
             />
             <Input
-              label="Temporary Password"
+              label={editingUserId !== null ? 'New Password' : 'Temporary Password'}
               type="password"
               placeholder="••••••••"
               value={password}
@@ -203,9 +263,20 @@ export function CompanyAdminDashboardPage() {
               <option value="STUDENT">Student (Level 4)</option>
               <option value="TEMP">Temp (Level 5)</option>
             </Select>
-            <Button type="submit" className="w-full" disabled={inviting}>
-              {inviting ? 'Inviting...' : 'Invite User'}
-            </Button>
+            <div className="flex gap-2">
+              <Button type="submit" className="flex-1" disabled={saving}>
+                {saving
+                  ? 'Saving...'
+                  : editingUserId !== null
+                    ? 'Update Member'
+                    : 'Invite User'}
+              </Button>
+              {editingUserId !== null && (
+                <Button type="button" variant="outline" onClick={resetForm}>
+                  Cancel
+                </Button>
+              )}
+            </div>
           </form>
         </Card>
       </div>
