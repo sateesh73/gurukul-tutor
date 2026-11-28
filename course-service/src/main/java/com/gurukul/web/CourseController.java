@@ -136,11 +136,13 @@ public class CourseController {
         LessonDto lesson = findLesson(course, lessonId);
 
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(15);
-        String signedUrl = "/media/" + companyId + "/" + courseId + "/" + lessonId
-                + "?token=" + UUID.randomUUID();
+        String accessUrl = lesson.videoUrl() != null && !lesson.videoUrl().isBlank()
+                ? lesson.videoUrl()
+                : "/media/" + companyId + "/" + courseId + "/" + lessonId + "?token=" + UUID.randomUUID();
 
         return ResponseEntity.ok(new LessonContentDto(
-                courseId, lessonId, lesson.title(), lesson.type(), lesson.preview(), signedUrl, expiresAt));
+                courseId, lessonId, lesson.title(), lesson.type(), lesson.preview(),
+                lesson.textContent(), accessUrl, expiresAt));
     }
 
     private LessonDto findLesson(CourseDto course, String lessonId) {

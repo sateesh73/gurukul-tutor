@@ -1,0 +1,16 @@
+// Initial MongoDB databases and least-privilege per-service users.
+// Mounted read-only at /docker-entrypoint-initdb.d in gurukul-mongodb.
+
+const courseDb = db.getSiblingDB("coursedb");
+courseDb.createUser({
+  user: process.env.COURSE_MONGO_USER || "courseuser",
+  pwd: process.env.COURSE_MONGO_PASSWORD || "coursepass",
+  roles: [{ role: "readWrite", db: "coursedb" }]
+});
+
+const subscriptionDb = db.getSiblingDB("subscriptiondb");
+subscriptionDb.createUser({
+  user: process.env.SUBSCRIPTION_MONGO_USER || "subscriptionuser",
+  pwd: process.env.SUBSCRIPTION_MONGO_PASSWORD || "subscriptionpass",
+  roles: [{ role: "readWrite", db: "subscriptiondb" }]
+});

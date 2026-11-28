@@ -57,11 +57,15 @@ services:
     container_name: gurukul-mongodb
     restart: unless-stopped
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-courseuser}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-coursepass}
-      MONGO_INITDB_DATABASE: ${MONGO_DB:-coursedb}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-mongoadmin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-mongopass}
+      COURSE_MONGO_USER: ${COURSE_MONGO_USER:-courseuser}
+      COURSE_MONGO_PASSWORD: ${COURSE_MONGO_PASSWORD:-coursepass}
+      SUBSCRIPTION_MONGO_USER: ${SUBSCRIPTION_MONGO_USER:-subscriptionuser}
+      SUBSCRIPTION_MONGO_PASSWORD: ${SUBSCRIPTION_MONGO_PASSWORD:-subscriptionpass}
     volumes:
       - mongo-data:/data/db
+      - ./init-mongo:/docker-entrypoint-initdb.d:ro
     ports:
       - "${MONGO_PORT:-27017}:27017"
     healthcheck:

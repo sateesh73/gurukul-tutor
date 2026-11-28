@@ -5,9 +5,11 @@ import com.gurukul.dto.CourseModuleDto;
 import com.gurukul.dto.CourseStatus;
 import com.gurukul.dto.CreateCourseRequest;
 import com.gurukul.dto.EnrollmentProgressDto;
+import com.gurukul.dto.LessonContentDto;
 import com.gurukul.dto.LessonDto;
 import com.gurukul.dto.LessonType;
 import com.gurukul.dto.SubscriptionPackage;
+import com.gurukul.dto.UpsertLessonRequest;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -129,10 +131,27 @@ class CourseE2EFunctionalTest {
         // 5. Company 2 Student CANNOT view Company 1's course -> 403
         assertThat(sendGet(baseUrl + "/api/v1/courses/" + c1Course.courseId(), student2Token).statusCode()).isEqualTo(403);
 
-        // 6. Company 1 Student can view Company 1's course and complete lesson to earn certificate
+        // 6. Company 1 Teacher adds a TEXT lesson to Module 1 via Lesson CRUD API
+        UpsertLessonRequest textLessonReq = new UpsertLessonRequest(
+                "l2-text", "Java Notes", LessonType.TEXT, 8, true, "# Notes\nKey concepts.", null);
+        HttpResponse<String> addLessonResp = sendPost(
+                baseUrl + "/api/v1/courses/" + c1Course.courseId() + "/modules/m1/lessons",
+                teacher1Token, textLessonReq);
+        assertThat(addLessonResp.statusCode()).isEqualTo(201);
+
+        // 7. Company 1 Student views course, reads TEXT lesson content, and completes lessons for certificate
         assertThat(sendGet(baseUrl + "/api/v1/courses/" + c1Course.courseId(), student1Token).statusCode()).isEqualTo(200);
+
+        HttpResponse<String> contentResp = sendGet(
+                baseUrl + "/api/v1/courses/" + c1Course.courseId() + "/lessons/l2-text/content",
+                student1Token);
+        assertThat(contentResp.statusCode()).isEqualTo(200);
+        LessonContentDto content = MAPPER.readValue(contentResp.body(), LessonContentDto.class);
+        assertThat(content.textContent()).isEqualTo("# Notes\nKey concepts.");
+
+        sendPost(baseUrl + "/api/v1/progress/courses/" + c1Course.courseId() + "/lessons/l1/complete", student1Token, null);
         HttpResponse<String> progResp = sendPost(
-                baseUrl + "/api/v1/progress/courses/" + c1Course.courseId() + "/lessons/l1/complete",
+                baseUrl + "/api/v1/progress/courses/" + c1Course.courseId() + "/lessons/l2-text/complete",
                 student1Token, null);
         assertThat(progResp.statusCode()).isEqualTo(200);
         EnrollmentProgressDto progress = MAPPER.readValue(progResp.body(), EnrollmentProgressDto.class);

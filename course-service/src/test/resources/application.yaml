@@ -11,6 +11,10 @@ spring:
 server:
   port: 8041
 
+app:
+  media:
+    upload-dir: ${java.io.tmpdir}/gurukul-course-media-test
+
 management:
   endpoints:
     web:

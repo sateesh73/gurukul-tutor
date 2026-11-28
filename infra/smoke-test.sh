@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PASS=0
+FAIL=0
+
+ok()   { echo "  [PASS] $1"; PASS=$((PASS + 1)); }
+fail() { echo "  [FAIL] $1"; FAIL=$((FAIL + 1)); }
+
+echo "=== 1. Infrastructure Containers ==="
+docker compose -f infra/docker-compose.yml ps
+
+echo ""
+echo "=== 2. PostgreSQL Check (authdb / authuser) ==="
+if docker exec gurukul-postgres pg_isready -U authuser -d authdb >/dev/null 2>&1 \
+   && docker exec gurukul-postgres psql -U authuser -d authdb -tAc "SELECT 1;" | grep -q "1"; then
+  ok "PostgreSQL authdb reachable by authuser"
+else
+  fail "PostgreSQL authdb check failed"
+fi
+
+echo ""
+echo "=== 3. MongoDB Per-Service User & Isolation Check ==="
+if docker exec gurukul-mongodb mongosh "mongodb://courseuser:coursepass@localhost:27017/coursedb?authSource=coursedb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
+  ok "courseuser authenticated to coursedb"
+else
+  fail "courseuser failed to authenticate to coursedb"
+fi
+
+if docker exec gurukul-mongodb mongosh "mongodb://subscriptionuser:subscriptionpass@localhost:27017/subscriptiondb?authSource=subscriptiondb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
+  ok "subscriptionuser authenticated to subscriptiondb"
+else
+  fail "subscriptionuser failed to authenticate to subscriptiondb"
+fi
+
+# Cross-DB isolation check
+if docker exec gurukul-mongodb mongosh "mongodb://courseuser:coursepass@localhost:27017/subscriptiondb?authSource=coursedb" --quiet --eval "db.getCollectionNames()" >/dev/null 2>&1; then
+  fail "courseuser should NOT have access to subscriptiondb"
+else
+  ok "courseuser isolated from subscriptiondb"
+fi
+
+if docker exec gurukul-mongodb mongosh "mongodb://subscriptionuser:subscriptionpass@localhost:27017/coursedb?authSource=subscriptiondb" --quiet --eval "db.getCollectionNames()" >/dev/null 2>&1; then
+  fail "subscriptionuser should NOT have access to coursedb"
+else
+  ok "subscriptionuser isolated from coursedb"
+fi
+
+echo ""
+echo "=== 4. Keycloak OIDC Check ==="
+if curl -sf "http://localhost:8081/realms/master/.well-known/openid-configuration" | grep -q '"jwks_uri"'; then
+  ok "Keycloak OIDC discovery healthy on :8081"
+else
+  fail "Keycloak OIDC discovery failed on :8081"
+fi
+
+echo ""
+echo "=== 5. Microservice Actuator Health Smoke Checks ==="
+check_service() {
+  local name="$1"
+  local port="$2"
+  local url="http://localhost:${port}/actuator/health"
+  local body
+  if body=$(curl -sf "$url" 2>/dev/null) && echo "$body" | grep -q '"status":"UP"'; then
+    ok "$name is UP on :$port"
+  else
+    echo "  [SKIP] $name not running on :$port (start with: make ${name}-up)"
+  fi
+}
+
+check_service "auth-service" 8040
+check_service "course-service" 8041
+check_service "subscription-service" 8042
+
+echo ""
+echo "=== Summary: $PASS passed, $FAIL failed ==="
+[ "$FAIL" -eq 0 ]

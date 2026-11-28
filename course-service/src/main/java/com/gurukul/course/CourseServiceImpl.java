@@ -5,7 +5,9 @@ import com.gurukul.dto.CourseModuleDto;
 import com.gurukul.dto.CourseStatus;
 import com.gurukul.dto.CreateCourseRequest;
 import com.gurukul.dto.LessonDto;
+import com.gurukul.dto.LessonType;
 import com.gurukul.dto.SubscriptionPackage;
+import com.gurukul.dto.UpsertLessonRequest;
 import com.gurukul.exception.DuplicateResourceException;
 import com.gurukul.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -13,16 +15,20 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 /**
- * Service implementation for company-scoped Course CRUD, curriculum, batch, and instructor scoping.
+ * Service implementation for company-scoped Course CRUD, curriculum, batch, instructor, and Lesson CRUD/upload.
  * Package-protected within the course feature package.
  */
 @Service
@@ -30,6 +36,7 @@ import java.util.Set;
 class CourseServiceImpl implements CourseService {
 
     private final CourseRepository courseRepository;
+    private final LessonStorageService lessonStorageService;
 
     @Override
     public CourseDto create(Long companyId, CreateCourseRequest request) {
@@ -195,6 +202,182 @@ class CourseServiceImpl implements CourseService {
         courseRepository.delete(course);
     }
 
+    // --- Lesson CRUD & Media Upload ---
+
+    @Override
+    public LessonDto addLesson(Long companyId, String callerUserId, boolean canManageAll,
+                               String courseId, String moduleId, UpsertLessonRequest request) {
+        Course course = getCourseForCompany(companyId, courseId);
+        verifyInstructorAccess(course, callerUserId, canManageAll);
+
+        Course.CourseModule module = findModule(course, moduleId);
+        validateLessonContent(request.type(), request.textContent(), request.videoUrl());
+
+        String lessonId = StringUtils.hasText(request.lessonId())
+                ? request.lessonId().trim()
+                : "les-" + UUID.randomUUID().toString().substring(0, 8);
+
+        if (module.getLessons() == null) {
+            module.setLessons(new ArrayList<>());
+        }
+        if (module.getLessons().stream().anyMatch(l -> l.getLessonId().equals(lessonId))) {
+            throw new DuplicateResourceException("Lesson already exists in module with id: " + lessonId);
+        }
+
+        Course.Lesson lesson = Course.Lesson.builder()
+                .lessonId(lessonId)
+                .title(request.title().trim())
+                .type(request.type())
+                .durationMinutes(request.durationMinutes())
+                .preview(request.preview())
+                .textContent(request.textContent())
+                .videoUrl(request.videoUrl())
+                .contentType(request.type() == LessonType.TEXT ? "text/markdown" : null)
+                .build();
+
+        module.getLessons().add(lesson);
+        course.setUpdatedAt(LocalDateTime.now());
+        courseRepository.save(course);
+        return toLessonDto(lesson);
+    }
+
+    @Override
+    public LessonDto uploadVideoLesson(Long companyId, String callerUserId, boolean canManageAll,
+                                       String courseId, String moduleId, String title,
+                                       int durationMinutes, boolean preview, String textContent, MultipartFile file) {
+        if (!StringUtils.hasText(title)) {
+            throw new IllegalArgumentException("Lesson title is required.");
+        }
+        Course course = getCourseForCompany(companyId, courseId);
+        verifyInstructorAccess(course, callerUserId, canManageAll);
+        Course.CourseModule module = findModule(course, moduleId);
+
+        String lessonId = "les-" + UUID.randomUUID().toString().substring(0, 8);
+        LessonStorageService.StoredVideo stored = lessonStorageService.storeVideo(companyId, courseId, lessonId, file);
+
+        Course.Lesson lesson = Course.Lesson.builder()
+                .lessonId(lessonId)
+                .title(title.trim())
+                .type(LessonType.VIDEO)
+                .durationMinutes(Math.max(0, durationMinutes))
+                .preview(preview)
+                .textContent(textContent)
+                .videoUrl(stored.videoUrl())
+                .contentType(stored.contentType())
+                .fileSizeBytes(stored.fileSizeBytes())
+                .build();
+
+        if (module.getLessons() == null) {
+            module.setLessons(new ArrayList<>());
+        }
+        module.getLessons().add(lesson);
+        course.setUpdatedAt(LocalDateTime.now());
+        courseRepository.save(course);
+        return toLessonDto(lesson);
+    }
+
+    @Override
+    public LessonDto replaceLessonVideo(Long companyId, String callerUserId, boolean canManageAll,
+                                        String courseId, String moduleId, String lessonId, MultipartFile file) {
+        Course course = getCourseForCompany(companyId, courseId);
+        verifyInstructorAccess(course, callerUserId, canManageAll);
+        Course.CourseModule module = findModule(course, moduleId);
+        Course.Lesson lesson = findLesson(module, lessonId);
+
+        LessonStorageService.StoredVideo stored = lessonStorageService.storeVideo(companyId, courseId, lessonId, file);
+        lesson.setType(LessonType.VIDEO);
+        lesson.setVideoUrl(stored.videoUrl());
+        lesson.setContentType(stored.contentType());
+        lesson.setFileSizeBytes(stored.fileSizeBytes());
+        course.setUpdatedAt(LocalDateTime.now());
+        courseRepository.save(course);
+        return toLessonDto(lesson);
+    }
+
+    @Override
+    public List<LessonDto> getLessons(Long companyId, String courseId, String moduleId, boolean includeUnpublished) {
+        Course course = getCourseForCompany(companyId, courseId);
+        if (!includeUnpublished && course.getStatus() != CourseStatus.PUBLISHED) {
+            throw new ResourceNotFoundException("Course not found with id: " + courseId);
+        }
+        Course.CourseModule module = findModule(course, moduleId);
+        return module.getLessons() == null ? List.of() : module.getLessons().stream().map(this::toLessonDto).toList();
+    }
+
+    @Override
+    public LessonDto getLesson(Long companyId, String courseId, String moduleId, String lessonId, boolean includeUnpublished) {
+        Course course = getCourseForCompany(companyId, courseId);
+        if (!includeUnpublished && course.getStatus() != CourseStatus.PUBLISHED) {
+            throw new ResourceNotFoundException("Course not found with id: " + courseId);
+        }
+        Course.CourseModule module = findModule(course, moduleId);
+        return toLessonDto(findLesson(module, lessonId));
+    }
+
+    @Override
+    public LessonDto updateLesson(Long companyId, String callerUserId, boolean canManageAll,
+                                  String courseId, String moduleId, String lessonId, UpsertLessonRequest request) {
+        Course course = getCourseForCompany(companyId, courseId);
+        verifyInstructorAccess(course, callerUserId, canManageAll);
+        Course.CourseModule module = findModule(course, moduleId);
+        Course.Lesson lesson = findLesson(module, lessonId);
+
+        validateLessonContent(request.type(), request.textContent(), request.videoUrl());
+
+        lesson.setTitle(request.title().trim());
+        lesson.setType(request.type());
+        lesson.setDurationMinutes(request.durationMinutes());
+        lesson.setPreview(request.preview());
+        lesson.setTextContent(request.textContent());
+        if (StringUtils.hasText(request.videoUrl())) {
+            lesson.setVideoUrl(request.videoUrl());
+        }
+        if (request.type() == LessonType.TEXT) {
+            lesson.setContentType("text/markdown");
+        }
+        course.setUpdatedAt(LocalDateTime.now());
+        courseRepository.save(course);
+        return toLessonDto(lesson);
+    }
+
+    @Override
+    public void deleteLesson(Long companyId, String callerUserId, boolean canManageAll,
+                             String courseId, String moduleId, String lessonId) {
+        Course course = getCourseForCompany(companyId, courseId);
+        verifyInstructorAccess(course, callerUserId, canManageAll);
+        Course.CourseModule module = findModule(course, moduleId);
+        Course.Lesson lesson = findLesson(module, lessonId);
+        module.getLessons().remove(lesson);
+        course.setUpdatedAt(LocalDateTime.now());
+        courseRepository.save(course);
+    }
+
+    private void validateLessonContent(LessonType type, String textContent, String videoUrl) {
+        if (type == LessonType.TEXT && !StringUtils.hasText(textContent)) {
+            throw new IllegalArgumentException("Text content is required for TEXT lessons.");
+        }
+    }
+
+    private Course.CourseModule findModule(Course course, String moduleId) {
+        if (course.getModules() == null) {
+            throw new ResourceNotFoundException("Module not found with id: " + moduleId);
+        }
+        return course.getModules().stream()
+                .filter(m -> m.getModuleId().equals(moduleId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Module not found with id: " + moduleId));
+    }
+
+    private Course.Lesson findLesson(Course.CourseModule module, String lessonId) {
+        if (module.getLessons() == null) {
+            throw new ResourceNotFoundException("Lesson not found with id: " + lessonId);
+        }
+        return module.getLessons().stream()
+                .filter(l -> l.getLessonId().equals(lessonId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Lesson not found with id: " + lessonId));
+    }
+
     private void verifyInstructorAccess(Course course, String callerUserId, boolean canManageAll) {
         if (canManageAll) {
             return;
@@ -224,17 +407,35 @@ class CourseServiceImpl implements CourseService {
                         .moduleId(m.moduleId())
                         .title(m.title())
                         .orderIndex(m.orderIndex())
-                        .lessons(m.lessons() == null ? List.of() : m.lessons().stream()
+                        .lessons(m.lessons() == null ? new ArrayList<>() : new ArrayList<>(m.lessons().stream()
                                 .map(l -> Course.Lesson.builder()
                                         .lessonId(l.lessonId())
                                         .title(l.title())
                                         .type(l.type())
                                         .durationMinutes(l.durationMinutes())
                                         .preview(l.preview())
+                                        .textContent(l.textContent())
+                                        .videoUrl(l.videoUrl())
+                                        .contentType(l.contentType())
+                                        .fileSizeBytes(l.fileSizeBytes())
                                         .build())
-                                .toList())
+                                .toList()))
                         .build())
                 .toList();
+    }
+
+    private LessonDto toLessonDto(Course.Lesson l) {
+        return new LessonDto(
+                l.getLessonId(),
+                l.getTitle(),
+                l.getType(),
+                l.getDurationMinutes(),
+                l.isPreview(),
+                l.getTextContent(),
+                l.getVideoUrl(),
+                l.getContentType(),
+                l.getFileSizeBytes()
+        );
     }
 
     private CourseDto toDto(Course course) {
@@ -244,12 +445,7 @@ class CourseServiceImpl implements CourseService {
                         m.getTitle(),
                         m.getOrderIndex(),
                         m.getLessons() == null ? List.of() : m.getLessons().stream()
-                                .map(l -> new LessonDto(
-                                        l.getLessonId(),
-                                        l.getTitle(),
-                                        l.getType(),
-                                        l.getDurationMinutes(),
-                                        l.isPreview()))
+                                .map(this::toLessonDto)
                                 .toList()))
                 .toList();
 

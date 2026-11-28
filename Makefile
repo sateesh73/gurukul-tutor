@@ -152,6 +152,9 @@ infra-logs: ## [INFRA] View live logs for infrastructure containers
 infra-ps: ## [INFRA] View status of infrastructure containers
 	docker compose -f infra/docker-compose.yml ps
 
+smoke-test: ## [INFRA] Run smoke tests against infra DBs, Keycloak, and running services
+	@bash infra/smoke-test.sh
+
 # Alias for composition: 'make infra' or 'make auth-service infra up'
 infra: infra-up
 
@@ -249,7 +252,7 @@ git-status: ## [TOOL] Display git working tree status
 # ---------------------------------------------------------------------
 # Phony Targets Declaration
 # ---------------------------------------------------------------------
-.PHONY: help up down restart build test clean ps health \
+.PHONY: help up down restart build test clean ps health smoke-test \
         infra infra-up infra-down infra-restart infra-logs infra-ps \
         apps-up apps-down apps-logs \
         keycloak-token-client keycloak-token-user keycloak-init-user git-status \

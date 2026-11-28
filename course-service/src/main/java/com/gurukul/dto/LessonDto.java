@@ -17,6 +17,17 @@ public record LessonDto(
         @Min(value = 0, message = "Duration must be non-negative")
         int durationMinutes,
 
-        boolean preview
+        boolean preview,
+
+        String textContent,
+
+        String videoUrl,
+
+        String contentType,
+
+        Long fileSizeBytes
 ) {
+    public LessonDto(String lessonId, String title, LessonType type, int durationMinutes, boolean preview) {
+        this(lessonId, title, type, durationMinutes, preview, null, null, null, null);
+    }
 }

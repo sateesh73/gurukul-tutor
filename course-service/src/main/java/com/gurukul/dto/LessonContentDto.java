@@ -8,6 +8,7 @@ public record LessonContentDto(
         String title,
         LessonType type,
         boolean preview,
+        String textContent,
         String accessUrl,
         LocalDateTime expiresAt
 ) {

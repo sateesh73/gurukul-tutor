@@ -1,8 +1,12 @@
 spring:
   application:
     name: course-service
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
   mongodb:
-    uri: mongodb://${MONGO_USER:courseuser}:${MONGO_PASS:coursepass}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DB:coursedb}?authSource=admin
+    uri: mongodb://${MONGO_USER:courseuser}:${MONGO_PASS:coursepass}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DB:coursedb}?authSource=${MONGO_AUTH_DB:coursedb}
   security:
     oauth2:
       client:
@@ -32,6 +36,10 @@ spring:
 
 server:
   port: ${SERVER_PORT:8041}
+
+app:
+  media:
+    upload-dir: ${MEDIA_UPLOAD_DIR:./uploads/courses}
 
 management:
   endpoints:

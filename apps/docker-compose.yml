@@ -43,6 +43,7 @@ services:
       - MONGO_DB=coursedb
       - MONGO_USER=courseuser
       - MONGO_PASS=coursepass
+      - MONGO_AUTH_DB=coursedb
       - SERVER_PORT=8041
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
@@ -70,8 +71,9 @@ services:
       - MONGO_HOST=mongodb
       - MONGO_PORT=27017
       - MONGO_DB=subscriptiondb
-      - MONGO_USER=courseuser
-      - MONGO_PASS=coursepass
+      - MONGO_USER=subscriptionuser
+      - MONGO_PASS=subscriptionpass
+      - MONGO_AUTH_DB=subscriptiondb
       - SERVER_PORT=8042
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080

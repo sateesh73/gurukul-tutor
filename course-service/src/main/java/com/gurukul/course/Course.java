@@ -93,5 +93,9 @@ class Course {
         private LessonType type;
         private int durationMinutes;
         private boolean preview;
+        private String textContent;
+        private String videoUrl;
+        private String contentType;
+        private Long fileSizeBytes;
     }
 }
