@@ -50,7 +50,7 @@ class SecurityConfigTest {
     @DisplayName("Should allow authenticated JWT user past security filter")
     void shouldAllowAuthenticatedJwt() throws Exception {
         mockMvc.perform(get("/api/v1/courses").with(jwt()))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk());
     }
 
     @Test
