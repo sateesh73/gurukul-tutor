@@ -1,6 +1,6 @@
-# Gurukul Tutor - Authentication & Identity Service
+# Gurukul Tutor - Microservices Platform
 
-A modular, enterprise-grade Java 27 & Spring Boot 4 microservices monorepo designed for the **Gurukul Tutor** educational and learning platform.
+A modular, multi-tenant Java 27 & Spring Boot 4 microservices monorepo designed for the **Gurukul Tutor** educational and learning platform.
 
 ---
 
@@ -8,47 +8,69 @@ A modular, enterprise-grade Java 27 & Spring Boot 4 microservices monorepo desig
 
 ```mermaid
 flowchart TD
-    Client["Client / Frontend / Postman"]
+    Client["Client / API Consumer / Postman"]
     Keycloak["Keycloak IAM (Port 8081)<br/>Realm: gurukul"]
-    AuthService["Auth Service (Port 8080)<br/>Spring Boot 4 / Java 27"]
-    Postgres["PostgreSQL Database (Port 5432)<br/>DB: authdb"]
-    Testcontainers["Testcontainers (Docker)<br/>postgres:18-alpine"]
+    AuthService["Auth Service (Port 8040)<br/>Spring Boot 4.1.2 / Java 27"]
+    CourseService["Course Service (Port 8041)<br/>Spring Boot 4.2.0 / Java 27"]
+    SubService["Subscription Service (Port 8042)<br/>Spring Boot 4.2.0 / Java 27"]
+    Postgres["PostgreSQL 18 (Port 5432)<br/>DB: authdb"]
+    MongoCourse["MongoDB 8 (Port 27017)<br/>DB: coursedb (courseuser)"]
+    MongoSub["MongoDB 8 (Port 27017)<br/>DB: subscriptiondb (subscriptionuser)"]
+    Testcontainers["Testcontainers (Docker)<br/>postgres:18-alpine, mongo:8, keycloak:26.8.2"]
 
     Client -- "1. Authenticate (Password / Client Credentials)" --> Keycloak
-    Keycloak -- "2. Returns Signed JWT Token" --> Client
-    Client -- "3. Request with Bearer JWT" --> AuthService
-    AuthService -- "4. Validates Token via JWKS (internal) & Issuer" --> Keycloak
-    AuthService -- "5. Persists & queries users/companies" --> Postgres
-    AuthService -. "Tests run against isolated container" .-> Testcontainers
+    Keycloak -- "2. Signed JWT (sub, roles, company_id)" --> Client
+    Client -- "3. Bearer JWT" --> AuthService
+    Client -- "3. Bearer JWT" --> CourseService
+    Client -- "3. Bearer JWT" --> SubService
+    AuthService -- "Validates Token via JWKS" --> Keycloak
+    CourseService -- "Validates Token via JWKS" --> Keycloak
+    SubService -- "Validates Token via JWKS" --> Keycloak
+    AuthService --> Postgres
+    CourseService --> MongoCourse
+    SubService --> MongoSub
+    AuthService -. "Tests" .-> Testcontainers
+    CourseService -. "Tests" .-> Testcontainers
+    SubService -. "Tests" .-> Testcontainers
 ```
 
-### Core Components
+### Core Backend Services
 
-1. **`auth-service`**:
-   - **Spring Boot 4.1.2** on **Java 27**.
-   - Feature-based packaging (`company`, `user`, `security`, `config`, `web`, `dto`).
-   - Dual-channel JWT token validation (internal container-to-container JWKS URI and browser-facing issuer URI).
-   - Role and authority mapping from Keycloak's `realm_access.roles` and `resource_access.<client>.roles` into Spring Security `ROLE_*` authorities.
-   - Dynamic principal resolution via Keycloak's `preferred_username` claim.
-   - Customized `AuthenticationEntryPoint` (HTTP 401) and `AccessDeniedHandler` (HTTP 403) returning standardized JSON error payloads.
+1. **`auth-service` (Port `8040`)**:
+   - **Spring Boot 4.1.2** on **Java 27** with **PostgreSQL 18**.
+   - Package-by-feature structure (`company`, `user`, `security`, `config`, `web`, `dto`, `exception`) with package-protected internals.
+   - Multi-tenant company & user management, `Access` levels `1..5` (`ADMIN`, `ASSOCIATE`, `TEACHER`, `STUDENT`, `TEMP`), and automatic company admin provisioning via `CompanyCreatedEvent`.
+   - Dual-channel JWT validation and custom JSON `401` / `403` error handlers.
 
-2. **Infrastructure (`infra/`)**:
-   - **PostgreSQL 18** (`postgres:18-alpine`): relational storage for users, companies, and roles.
-   - **Keycloak 26.8.2** (`quay.io/keycloak/keycloak:26.8.2`): OpenID Connect (OIDC) identity and access management. Preconfigured with realm `gurukul` and client `auth-service`.
+2. **`course-service` (Port `8041`)**:
+   - **Spring Boot 4.2.0** on **Java 27** with **MongoDB 8** (`coursedb` / `courseuser`).
+   - Package-by-feature structure (`course`, `progress`, `security`, `web`, `dto`, `exception`) with package-protected internals.
+   - Company-isolated Course CRUD, lifecycle (`DRAFT`, `PUBLISHED`, `ARCHIVED`), curriculum modules & lessons (`TEXT`, `VIDEO`, `PDF`, `QUIZ`, `LIVE`), multipart video upload & storage (`LessonStorageService`), batch/cohort filtering, instructor ownership scoping, and student progress & certificate generation (`CERT-*`).
+   - Hardened security with `RoleHierarchy`, explicit CORS, security headers, and `/actuator/health` & `/actuator/info` public access.
 
-3. **Testing with Testcontainers**:
-   - All repository, service, and controller integration tests run on dynamic, ephemeral PostgreSQL Testcontainers (`postgres:18-alpine`).
-   - Driven via Spring Boot's `@ServiceConnection` for zero-configuration port binding.
-   - Tests use realistic educational and corporate domain test data (institutions like Stanford, Harvard, TCS, Infosys, and users like faculty, associates, and students) rather than artificial dummy mocks.
+3. **`subscription-service` (Port `8042`)**:
+   - **Spring Boot 4.2.0** on **Java 27** with **MongoDB 8** (`subscriptiondb` / `subscriptionuser`).
+   - Package-by-feature structure (`product`, `subscription`, `security`, `web`, `dto`, `exception`) with package-protected internals.
+   - **Platform Products** (`COURSE`, `NOTES`, `ONLINE_VIDEO`, etc.) managed exclusively by **Gurukul Admin** (`ROLE_GURUKUL_ADMIN` or `ROLE_ADMIN` in company `1`).
+   - **Two-Tier Subscriptions**:
+     - **Company (B2B)**: Companies enroll in platform products; Gurukul Admin manages/cancels platform subscriptions.
+     - **Student (B2C)**: Students subscribe to `SILVER`/`GOLD`/`PLATINUM` packages or purchase standalone items (`NONE`) only after their company has acquired that product.
+   - Immutable `PurchaseOrder` audit trail, `[AUDIT]` logging, `Cache-Control: no-store`, CSP, `Referrer-Policy: no-referrer`, and `sub` claim validation.
+
+4. **Infrastructure (`infra/`)**:
+   - **PostgreSQL 18** (`postgres:18-alpine`): relational storage for `auth-service` (`init-db/01-init.sql`).
+   - **MongoDB 8** (`mongo:8`): isolated per-service databases and least-privilege users (`init-mongo/01-init.js` creates `courseuser` on `coursedb` and `subscriptionuser` on `subscriptiondb`).
+   - **Keycloak 26.8.2** (`quay.io/keycloak/keycloak:26.8.2`): OIDC identity and access management on port `8081`.
+   - **Smoke Test (`infra/smoke-test.sh`)**: verifies PostgreSQL, MongoDB per-service user authentication & cross-DB isolation, Keycloak OIDC discovery, and service `/actuator/health` endpoints.
 
 ---
 
 ## Prerequisites
 
-- **Java 27 SDK**
+- **Java 27 SDK** (managed via SDKMAN recommended)
 - **Docker** and **Docker Compose v2+**
-- **Maven 3.9+** (or use included `./mvnw` wrapper)
-- **curl** and **jq** (for API testing)
+- **Maven 3.9+** (or use each service's `./mvnw` wrapper)
+- **curl** and **jq** (for API & health testing)
 
 ---
 
@@ -56,322 +78,177 @@ flowchart TD
 
 ```
 gurukul-tutor/
-├── Makefile                       # Root automation for build, test, and docker operations
-├── README.md                      # Comprehensive project documentation
+├── Makefile                       # Root automation for build, test, smoke-test, and docker operations
+├── README.md                      # Platform documentation
 ├── apps/
-│   └── docker-compose.yml         # Application deployment (auth-service)
+│   └── docker-compose.yml         # Backend services deployment (8040, 8041, 8042)
 ├── infra/
-│   ├── docker-compose.yml         # PostgreSQL 18 & Keycloak 26.8.2
+│   ├── docker-compose.yml         # PostgreSQL 18, MongoDB 8, Keycloak 26.8.2
 │   ├── init-db/
-│   │   └── 01-init.sql            # Base DDL schema initialization
+│   │   └── 01-init.sql            # PostgreSQL DDL schema initialization
+│   ├── init-mongo/
+│   │   └── 01-init.js             # MongoDB per-service DBs & least-privilege users
+│   ├── smoke-test.sh              # Infra & service health/isolation smoke tests
 │   └── README.md                  # Infrastructure guide
-└── auth-service/
-    ├── Dockerfile                 # Multi-stage layered jar build
-    ├── pom.xml                    # Spring Boot 4.1.2, Testcontainers, OAuth2 Resource Server
+├── auth-service/                  # Port 8040 (PostgreSQL)
+│   ├── Dockerfile
+│   ├── pom.xml
+│   └── src/
+├── course-service/                # Port 8041 (MongoDB: coursedb)
+│   ├── Dockerfile
+│   ├── pom.xml
+│   └── src/
+└── subscription-service/          # Port 8042 (MongoDB: subscriptiondb)
+    ├── Dockerfile
+    ├── pom.xml
     └── src/
-        ├── main/
-        │   ├── java/com/gurukul/authservice/
-        │   │   ├── AuthServiceApplication.java
-        │   │   ├── company/       # Company entity, repository, and service
-        │   │   ├── config/        # Startup data initializers
-        │   │   ├── dto/           # Data transfer objects and requests
-        │   │   ├── exception/     # Global exception handlers and error models
-        │   │   ├── security/      # Spring Security, JwtDecoder, Converter, Utils, UserContext
-        │   │   ├── user/          # User entity, repository, service, and Access enum
-        │   │   └── web/           # REST Controllers (Auth, User, Company)
-        │   └── resources/
-        │       └── application.yaml
-        └── test/
-            ├── java/com/gurukul/authservice/
-            │   ├── BaseIntegrationTest.java        # Shared Testcontainers integration base class
-            │   ├── TestcontainersConfiguration.java# Dynamic PostgreSQL Testcontainer bean
-            │   ├── company/       # CompanyRepositoryTest, CompanyServiceTest
-            │   ├── keycloak/      # KeycloakJwtTest
-            │   ├── security/      # JwtAuthenticationConverterTest, JwtUtilsTest, UserContextTest
-            │   ├── user/          # UserRepositoryTest, UserServiceTest
-            │   └── web/           # AuthControllerTest, UserControllerTest, CompanyControllerTest
-            └── resources/
-                └── application.yaml
 ```
 
 ---
 
 ## Monorepo Microservices & Makefile Architecture
 
-The root [`Makefile`](file:///mnt/ssd/Project/java/gurukul-tutor/Makefile) is structured to support any number of microservices within the monorepo while maintaining clean separation between infrastructure, individual services, and global operations.
+The root [Makefile](file:///home/sateesh/Projects/gurukul-tutor/Makefile) auto-detects every Maven microservice containing a `pom.xml` (`auth-service`, `course-service`, `subscription-service`) and generates lifecycle targets (`<service>-up`, `<service>-down`, `<service>-build`, `<service>-test`, `<service>-clean`, `<service>-run`, `<service>-logs`, `<service>-restart`).
 
-### Microservice Auto-Detection
-The Makefile automatically scans the repository for any directory containing a `pom.xml` (e.g. `auth-service`, `tutor-service`, etc.):
-```makefile
-SERVICES ?= $(if $(DETECTED_SERVICES),$(DETECTED_SERVICES),auth-service)
-```
-Any new microservice added under the monorepo root is automatically discovered and immediately inherits all lifecycle targets (`<service>-up`, `<service>-down`, `<service>-build`, `<service>-test`, `<service>-clean`, `<service>-run`, `<service>-logs`).
+### Command Reference
 
----
-
-### Command Organization & Reference
-
-#### 1. Global Commands (Affects All Microservices & Infra)
+#### 1. Global Commands
 
 | Command | Description |
 | :--- | :--- |
-| `make up` | Starts infrastructure (PostgreSQL + Keycloak) and all application containers in Docker. |
-| `make down` | Gracefully stops and removes all application containers and infrastructure. |
-| `make restart` | Executes a clean restart of the entire monorepo stack. |
-| `make test` | Runs tests across **all** microservices using Testcontainers and actual test data. |
-| `make build` | Compiles and packages jars and builds Docker images across **all** microservices. |
-| `make clean` | Cleans target directories and build artifacts across **all** microservices. |
-| `make ps` | Displays status of all containers (infrastructure + applications). |
-| `make health` | Queries the health check endpoint (`/actuator/health`). |
+| `make up` | Starts infrastructure (PostgreSQL, MongoDB, Keycloak) and all application containers. |
+| `make down` | Stops and removes all application and infrastructure containers. |
+| `make restart` | Clean restart of the entire stack. |
+| `make test` | Runs Testcontainers unit, integration, and E2E tests across **all** backend services. |
+| `make build` | Packages JARs and builds Docker images across **all** microservices. |
+| `make clean` | Cleans `target/` directories across **all** microservices. |
+| `make ps` | Displays status of all infrastructure and application containers. |
+| `make health` | Queries `/actuator/health` on ports `8040`, `8041`, and `8042`. |
 
-#### 2. Infrastructure Commands (PostgreSQL & Keycloak)
+#### 2. Infrastructure Commands
 
 | Command | Description |
 | :--- | :--- |
-| `make infra-up` | Starts infrastructure services (`gurukul-postgres` + `gurukul-keycloak`). |
+| `make infra-up` / `make infra` | Starts `gurukul-postgres`, `gurukul-mongodb`, and `gurukul-keycloak`. |
 | `make infra-down` | Stops infrastructure containers. |
-| `make infra-restart`| Restarts infrastructure containers. |
-| `make infra-logs` | Streams live logs from PostgreSQL and Keycloak. |
-| `make infra-ps` | Displays running status of infrastructure containers. |
-| `make infra` | Convenient alias for `make infra-up`. |
+| `make infra-restart` | Restarts infrastructure containers. |
+| `make infra-logs` | Streams live logs from infrastructure containers. |
+| `make infra-ps` | Displays status of infrastructure containers. |
+| `make smoke-test` | Verifies PostgreSQL, MongoDB per-service user isolation, Keycloak OIDC, and service health. |
 
-#### 3. Microservice Lifecycle Commands (`<service>-<action>`)
+#### 3. Per-Service Lifecycle Commands (`<service>-<action>`)
 
-Each detected microservice (e.g., `auth-service`) provides the following dedicated targets:
-
-| Command Pattern | Example (`auth-service`) | Description |
-| :--- | :--- | :--- |
-| `<service>-up` | `make auth-service-up` | Builds and starts the service container in Docker (ensures infra is running). |
-| `<service>-down` | `make auth-service-down` | Stops and removes the service container. |
-| `<service>-restart` | `make auth-service-restart` | Clean restart of the service container. |
-| `<service>-build` | `make auth-service-build` | Packages jar via Maven and builds Docker image. |
-| `<service>-test` | `make auth-service-test` | Runs Testcontainers integration tests & unit tests for this service. |
-| `<service>-clean` | `make auth-service-clean` | Cleans `target/` build directory for this service. |
-| `<service>-run` | `make auth-service-run` | Runs the service locally on the host via Spring Boot (`./mvnw spring-boot:run`). |
-| `<service>-logs` | `make auth-service-logs` | Streams live logs for this service container. |
-| `<service>` | `make auth-service` | Shortcut alias for `<service>-up`. |
-
-#### 4. Composable Multi-Target Execution
-
-Because targets are standard GNU Make goals, you can combine options in a single command:
+Replace `<service>` with `auth-service`, `course-service`, or `subscription-service`:
 
 ```bash
-# 1. Bring up a specific service alongside infrastructure
-make auth-service infra up
-
-# 2. Start multiple microservices and infrastructure
-make auth-service infra
-
-# 3. Test a single specific service
-make test SERVICE=auth-service
-# or
-make auth-service-test
-
-# 4. Build a single specific service
-make build SERVICE=auth-service
-# or
-make auth-service-build
-
-# 5. Clean a single specific service
-make clean SERVICE=auth-service
-# or
-make auth-service-clean
+make course-service-test          # Run course-service Testcontainers suite
+make subscription-service-test    # Run subscription-service Testcontainers suite
+make auth-service-up              # Start auth-service container (and infra)
+make test SERVICE=course-service  # Run tests for a specific service
 ```
 
-#### 5. Developer & Token Helpers
+#### 4. Developer & Token Helpers
 
 | Command | Description |
 | :--- | :--- |
-| `make keycloak-token-client` | Fetches a signed Keycloak JWT using `client_credentials` grant for `auth-service`. |
+| `make keycloak-token-client` | Fetches a signed Keycloak JWT using `client_credentials` grant. |
 | `make keycloak-token-user` | Fetches a signed Keycloak JWT using `password` grant for user `sateesh`. |
-| `make keycloak-init-user` | Provisions default admin user `sateesh` and assign `ADMIN` & `GURUKUL_ADMIN` roles in Keycloak. |
-| `make git-status` | Displays git working tree status. |
+| `make keycloak-init-user` | Provisions default admin user `sateesh` with `ADMIN` & `GURUKUL_ADMIN` roles in Keycloak. |
 
 ---
 
-## Authentication & Security Model
-
-### Dual-Channel Token Validation
-
-In containerized deployments, Spring Security needs to retrieve Keycloak's JSON Web Key Set (JWKS) over the private Docker network (`http://keycloak:8080/...`), while tokens issued to user browsers specify the public host issuer (`http://localhost:8081/realms/gurukul`).
-
-`SecurityConfig.java` defines a custom `JwtDecoder`:
-```java
-@Bean
-@ConditionalOnMissingBean
-public JwtDecoder jwtDecoder() {
-    NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
-    OAuth2TokenValidator<Jwt> withIssuer = JwtValidators.createDefaultWithIssuer(issuerUri);
-    jwtDecoder.setJwtValidator(withIssuer);
-    return jwtDecoder;
-}
-```
-
-### Role Mapping
-
-Keycloak tokens place roles in `realm_access.roles` and `resource_access.<client>.roles`.
-[`JwtAuthenticationConverter`](file:///mnt/ssd/Project/java/gurukul-tutor/auth-service/src/main/java/com/gurukul/authservice/security/JwtAuthenticationConverter.java):
-1. Reads roles from `realm_access.roles` (e.g. `ADMIN`, `TEACHER`).
-2. Reads client roles from `resource_access.*.roles`.
-3. Normalizes them into Spring Security authorities with uppercase `ROLE_` prefix (`ROLE_ADMIN`, `ROLE_TEACHER`).
-4. Maps `preferred_username` to the principal's name.
+## Authentication, Role Hierarchy & Multi-Tenancy
 
 ### Role Hierarchy & Access Levels
 
-Users are categorized via the [`Access`](file:///mnt/ssd/Project/java/gurukul-tutor/auth-service/src/main/java/com/gurukul/authservice/user/Access.java) enum:
-- `ADMIN (1)`: Global platform administrator.
-- `ASSOCIATE (2)`: Corporate / institution administrator.
-- `TEACHER (3)`: Faculty member / instructor.
-- `STUDENT (4)`: Enrolled student.
-- `TEMP (5)`: Newly registered user awaiting assignment.
+- `GURUKUL_ADMIN` (Platform Superadmin — manages partner companies, platform products, and cross-company subscriptions)
+- `ADMIN (1)` > `ASSOCIATE (2)` > `TEACHER (3)` > `STUDENT (4)` > `TEMP (5)`
+
+### Company Data Isolation
+
+- Every service extracts the immutable user ID from the JWT `sub` claim and tenant boundary from the `company_id` claim.
+- **`auth-service`**: Users and companies are isolated per `company_id`; only Gurukul Admin can register or list all companies.
+- **`course-service`**: Courses, lessons, and student progress are strictly scoped by `companyId`. Access levels `1..3` (`ADMIN`, `ASSOCIATE`, `TEACHER`) can mutate courses/lessons; `TEACHER` mutations are further scoped to assigned `instructorIds`; students only see `PUBLISHED` courses within their own company.
+- **`subscription-service`**: Only Gurukul Admin can create/update platform `Product`s or cancel company subscriptions. Company Admins enroll their company in a product; students under that company can only subscribe to packages or purchase items under products their company has actively acquired.
 
 ---
 
 ## API Endpoints
 
-### Public Endpoints
+### `auth-service` (`http://localhost:8040`)
 
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/actuator/health` | Service health status. |
-| `GET` | `/actuator/info` | Application metadata. |
-| `GET` | `/v3/api-docs/**` | OpenAPI documentation. |
-| `GET` | `/swagger-ui/**` | Swagger UI interface. |
-
-### Protected Endpoints (Requires Bearer JWT)
-
-| Method | Endpoint | Description | Required Role |
+| Method | Endpoint | Description | Access |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/auth/me` | Fetch authenticated user profile from token claims. | Authenticated |
-| `GET` | `/api/v1/users` | List all users. | Authenticated |
-| `POST` | `/api/v1/users` | Register a new user under a company. | Authenticated |
-| `GET` | `/api/v1/users/{id}` | Get user details by primary key ID. | Authenticated |
-| `PUT` | `/api/v1/users/{id}` | Update user details. | Authenticated |
-| `DELETE` | `/api/v1/users/{id}` | Delete user account. | Authenticated |
-| `GET` | `/api/v1/users/username/{username}` | Find user by username (scoped to caller's company). | Authenticated |
-| `GET` | `/api/v1/users/company/{companyId}` | List members enrolled under an institution. | Scoped to own company |
-| `GET` | `/api/v1/users/company/{companyId}/page` | Paginated list of members under an institution. | Scoped to own company |
-| `GET` | `/api/v1/companies` | List organizations (Gurukul Admin: all; Company user: own company). | Authenticated |
-| `GET` | `/api/v1/companies/page` | Paginated list of organizations. | Authenticated |
-| `POST` | `/api/v1/companies` | Register a new partner organization (Auto-creates company admin user). | **Gurukul Admin Only** |
-| `GET` | `/api/v1/companies/{id}` | Get organization by ID. | Scoped to own company |
-| `PUT` | `/api/v1/companies/{id}` | Update organization profile. | Scoped to own company |
-| `DELETE` | `/api/v1/companies/{id}` | Delete organization. | **Gurukul Admin Only** |
+| `GET` | `/actuator/health`, `/actuator/info` | Health & metadata | Public |
+| `GET` | `/api/v1/auth/me` | Current user profile from JWT claims | Authenticated |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/v1/users/**` | Company-scoped user management | Authenticated |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/v1/companies/**` | Company management (`POST`/`DELETE`: Gurukul Admin) | Authenticated |
 
----
+### `course-service` (`http://localhost:8041`)
 
-## Multi-Tenant Architecture & Company Data Isolation
+| Method | Endpoint | Description | Access |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/actuator/health`, `/actuator/info` | Health & metadata (`ADMIN` for other `/actuator/**`) | Public |
+| `GET` | `/api/v1/courses`, `/api/v1/courses/page`, `/api/v1/courses/{courseId}` | List/get company courses (filters: `?subscriptionPackage=`, `?batchId=`) | Authenticated |
+| `POST`, `PUT`, `DELETE` | `/api/v1/courses/**` | Create, update, delete company courses | `TEACHER`+ (levels 1–3) |
+| `PATCH` | `/api/v1/courses/{courseId}/status?status=PUBLISHED\|DRAFT\|ARCHIVED` | Transition course lifecycle status | `TEACHER`+ (levels 1–3) |
+| `GET` | `/api/v1/courses/{courseId}/lessons/{lessonId}/content` | Fetch text content & media access URL | Authenticated |
+| `GET` | `/api/v1/courses/{courseId}/modules/{moduleId}/lessons/**` | List or fetch lessons in a module | Authenticated |
+| `POST`, `PUT`, `DELETE` | `/api/v1/courses/{courseId}/modules/{moduleId}/lessons/**` | Create/update/delete `TEXT` or `VIDEO` lessons | `TEACHER`+ (levels 1–3) |
+| `POST` | `/api/v1/courses/{courseId}/modules/{moduleId}/lessons/upload` | Multipart video upload (`file`, `title`, `durationMinutes`, `preview`, `textContent`) | `TEACHER`+ (levels 1–3) |
+| `POST` | `/api/v1/courses/{courseId}/modules/{moduleId}/lessons/{lessonId}/video` | Replace video on an existing lesson | `TEACHER`+ (levels 1–3) |
+| `POST` | `/api/v1/progress/courses/{courseId}/lessons/{lessonId}/complete` | Mark lesson complete & issue `CERT-*` at 100% | Authenticated |
+| `GET` | `/api/v1/progress/courses/{courseId}`, `/api/v1/progress/me` | View course or overall student progress | Authenticated |
 
-The platform enforces strict multi-tenant boundaries across both company and user features:
+### `subscription-service` (`http://localhost:8042`)
 
-### 1. Gurukul Admin (Superadmin) Privileges
-- **Role & Company Identification**: A caller is recognized as a Gurukul Admin if they possess `ROLE_GURUKUL_ADMIN` or possess `ROLE_ADMIN` under the platform root company (`GURUKUL`, `companyId: 1`, seeded default user `sateesh`).
-- **Company Creation**: **Only Gurukul Admin has permission to register new companies** via `POST /api/v1/companies`. Requests from any other company admin or member are rejected with `403 FORBIDDEN`.
-- **Global Cross-Tenant Visibility**: Only Gurukul Admin can view all companies across the platform and manage users across different institutions.
-
-### 2. Automatic Company Admin User Provisioning
-- When a company is registered (via `POST /api/v1/companies` or `CompanyService.create()`), a decoupled domain event `CompanyCreatedEvent` is published within the same transactional boundary.
-- The `CompanyUserEventListener` in the `user` module listens to this event and **automatically provisions an initial administrator user** for that company:
-  - **Username**: Same name as the company (with collision fallback).
-  - **Access Level**: `Access.ADMIN` (`ROLE_ADMIN`).
-  - **Company ID**: Bound directly to the newly created company's primary key.
-  - **Password**: Securely BCrypt-hashed (`$2a$...`).
-
-### 3. Strict Company Data Isolation
-- **User Creation Boundary**: A company admin/associate can **only create users under their own company**. Any attempt to specify a different `companyId` is rejected with `403 FORBIDDEN`.
-- **User Read Isolation**:
-  - `GET /api/v1/users` and `GET /api/v1/users/page` are automatically scoped to the caller's company (`findByCompanyId`). Non-Gurukul users can never see users from other companies.
-  - Direct lookups via `GET /api/v1/users/{id}`, `GET /api/v1/users/username/{username}`, and `GET /api/v1/users/company/{companyId}` reject foreign-company requests with `403 FORBIDDEN`.
-- **User Mutation Boundary**: Users cannot update or delete accounts belonging to another company. Users cannot be reassigned to a different company unless performed by a Gurukul Admin.
-
-### 4. Modular Package Encapsulation
-- Package-private boundaries are strictly preserved across both modules:
-  - `Company`, `CompanyRepository`, `CompanyServiceImpl` in `com.gurukul.authservice.company`.
-  - `User`, `UserRepository`, `UserServiceImpl`, `UserPrincipal`, `CustomUserDetailsService` in `com.gurukul.authservice.user`.
-  - Modules interact only through public service contracts (`CompanyService`, `UserService`) and domain events (`CompanyCreatedEvent`), avoiding circular dependencies and preventing architectural leakage.
+| Method | Endpoint | Description | Access |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/actuator/health`, `/actuator/info` | Health & metadata (`ADMIN` for other `/actuator/**`) | Public |
+| `GET` | `/api/v1/products` | List active platform products (all for Gurukul Admin) | Authenticated |
+| `POST`, `PUT` | `/api/v1/products/**` | Create or update platform products & pricing | **Gurukul Admin** |
+| `POST` | `/api/v1/subscriptions/companies/enroll` | Enroll caller's company in a platform product | `ADMIN` |
+| `GET` | `/api/v1/subscriptions/companies/me`, `.../products/{code}/active` | View caller's company product subscriptions | Authenticated |
+| `GET`, `DELETE` | `/api/v1/subscriptions/admin/companies/{companyId}/**` | Inspect or cancel any company's product subscription | **Gurukul Admin** |
+| `POST` | `/api/v1/subscriptions/students/packages` | Student subscribes to `SILVER`/`GOLD`/`PLATINUM` for a product | Authenticated |
+| `POST` | `/api/v1/subscriptions/students/items` | Student purchases standalone item (e.g., `NONE` course) | Authenticated |
+| `DELETE` | `/api/v1/subscriptions/students/products/{code}/package` | Cancel student package (retains purchased items) | Authenticated |
+| `GET` | `/api/v1/subscriptions/students/me`, `.../access` | View student subscriptions & check item access | Authenticated |
+| `GET` | `/api/v1/subscriptions/me/orders` | View user's `PurchaseOrder` audit history | Authenticated |
 
 ---
 
 ## Live Testing with Keycloak Tokens
 
-### 1. Test Unauthenticated Request (Expect 401)
-
 ```bash
-curl -i http://localhost:8080/api/v1/users
-```
-**Response:**
-```json
-{
-  "status": 401,
-  "error": "UNAUTHORIZED",
-  "message": "Authentication required. Please provide a valid JWT token.",
-  "timestamp": "2026-11-14T17:45:34.336"
-}
-```
+# 1. Test unauthenticated request (expect 401)
+curl -i http://localhost:8040/api/v1/users
 
-### 2. Obtain a JWT Token
-
-**Option A: Client Credentials Grant (Service Account)**
-```bash
+# 2. Obtain a JWT token
 TOKEN=$(make keycloak-token-client)
-```
-
-**Option B: Password Grant (User Account)**
-```bash
 USER_TOKEN=$(make keycloak-token-user)
-```
 
-### 3. Call Protected API
-
-```bash
-# Call current user endpoint
-curl -i -H "Authorization: Bearer $USER_TOKEN" http://localhost:8080/api/v1/auth/me
-
-# List users
-curl -i -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/users
-
-# List partner companies
-curl -i -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/companies
+# 3. Call protected endpoints across services
+curl -i -H "Authorization: Bearer $USER_TOKEN" http://localhost:8040/api/v1/auth/me
+curl -i -H "Authorization: Bearer $USER_TOKEN" http://localhost:8041/api/v1/courses
+curl -i -H "Authorization: Bearer $USER_TOKEN" http://localhost:8042/api/v1/products
 ```
 
 ---
 
 ## Testing with Testcontainers
 
-The test suite runs against real, isolated Docker containers provisioned dynamically via Testcontainers, mirroring the production environment:
+All three backend services run unit, integration, and real-Keycloak E2E functional tests against ephemeral Docker containers via Testcontainers (`postgres:18-alpine`, `mongo:8`, `quay.io/keycloak/keycloak:26.8.2`):
 
 ```bash
-# Run entire test suite (all microservices)
+# Run all backend test suites
 make test
 
-# Or for auth-service specifically
+# Or per service
 make auth-service-test
+make course-service-test
+make subscription-service-test
+
+# Verify running Docker infrastructure & MongoDB per-service user isolation
+make smoke-test
 ```
-
-### Dual-Container Architecture in `TestcontainersConfiguration`
-
-[`TestcontainersConfiguration.java`](file:///mnt/ssd/Project/java/gurukul-tutor/auth-service/src/test/java/com/gurukul/authservice/TestcontainersConfiguration.java) provisions both infrastructure dependencies:
-1. **`PostgreSQLContainer<?>` (`postgres:18-alpine`)**:
-   - Manages an ephemeral `authdb` database instance.
-   - Bound automatically to Spring Boot via `@ServiceConnection`.
-2. **`GenericContainer<?>` (`quay.io/keycloak/keycloak:26.8.2`)**:
-   - Runs Keycloak in `start-dev` mode with HTTP enabled.
-   - Wait strategy verifies OIDC discovery endpoint (`/realms/master/.well-known/openid-configuration`) returns HTTP 200 before tests run.
-   - Dynamically registers OIDC `issuer-uri` and `jwk-set-uri` using Spring Framework's `DynamicPropertyRegistrar`:
-     ```java
-     @Bean
-     public DynamicPropertyRegistrar keycloakDynamicProperties(GenericContainer<?> keycloakContainer) {
-         return registry -> {
-             String authServerUrl = "http://" + keycloakContainer.getHost() + ":" + keycloakContainer.getMappedPort(8080);
-             registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> authServerUrl + "/realms/master");
-             registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> authServerUrl + "/realms/master/protocol/openid-connect/certs");
-         };
-     }
-     ```
-
-### Testcontainers Verification Tests
-
-[`AuthServiceApplicationTests.java`](file:///mnt/ssd/Project/java/gurukul-tutor/auth-service/src/test/java/com/gurukul/authservice/AuthServiceApplicationTests.java) asserts the operational health of both containers:
-- **`shouldVerifyPostgresContainer()`**: Asserts `postgresContainer.isRunning()`, database name `authdb`, username `authuser`, and valid JDBC URL.
-- **`shouldVerifyKeycloakContainer()`**: Asserts `keycloakContainer.isRunning()`, queries the mapped port's OIDC discovery endpoint, and validates HTTP 200 with OIDC discovery claims (`issuer`, `jwks_uri`).
-- **`jwtDecoder` resolution**: Asserts Spring Security's `JwtDecoder` bean successfully resolved certificates from the active Keycloak Testcontainer.

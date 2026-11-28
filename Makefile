@@ -58,6 +58,7 @@ up: infra-up apps-up ## [GLOBAL] Start full stack (infra + all microservices)
 	@echo "  Auth Service:         http://localhost:8040 (Health: http://localhost:8040/actuator/health)"
 	@echo "  Course Service:       http://localhost:8041 (Health: http://localhost:8041/actuator/health)"
 	@echo "  Subscription Service: http://localhost:8042 (Health: http://localhost:8042/actuator/health)"
+	@echo "  Gurukul UI:           http://localhost:3000 (Health: http://localhost:3000/health)"
 	@echo "---------------------------------------------------------------------"
 
 down: apps-down infra-down ## [GLOBAL] Stop and remove all containers (apps + infra)
@@ -112,6 +113,9 @@ health: ## [GLOBAL] Query health endpoints for all services
 	@echo ""
 	@echo "=== subscription-service (8042) ==="
 	@curl -s http://localhost:8042/actuator/health | jq . || curl -i http://localhost:8042/actuator/health
+	@echo ""
+	@echo "=== gurukul-ui (3000) ==="
+	@curl -s http://localhost:3000/health | jq . || curl -i http://localhost:3000/health
 
 # Application Compose generic targets
 apps-up: ## [GLOBAL] Start all application containers (or pass SERVICE=<name>)
@@ -195,6 +199,29 @@ endef
 $(foreach svc,$(SERVICES),$(eval $(call SERVICE_RULES,$(svc))))
 
 # ---------------------------------------------------------------------
+# Frontend UI Commands (gurukul-ui)
+# ---------------------------------------------------------------------
+ui-build: ## [GLOBAL] Build gurukul-ui production bundle and Docker image
+	cd gurukul-ui && npm run lint && npm run build
+	docker compose -f apps/docker-compose.yml build gurukul-ui
+
+ui-up: infra-up ## [GLOBAL] Start gurukul-ui container in Docker
+	docker compose -f apps/docker-compose.yml up -d --build gurukul-ui
+
+ui-down: ## [GLOBAL] Stop and remove gurukul-ui container
+	docker compose -f apps/docker-compose.yml stop gurukul-ui && docker compose -f apps/docker-compose.yml rm -f gurukul-ui
+
+ui-restart: ui-down ui-up ## [GLOBAL] Restart gurukul-ui container
+
+ui-logs: ## [GLOBAL] Stream live logs for gurukul-ui container
+	docker compose -f apps/docker-compose.yml logs -f gurukul-ui
+
+ui-dev: ## [TOOL] Run gurukul-ui Vite dev server locally
+	cd gurukul-ui && npm run dev
+
+gurukul-ui: ui-up
+
+# ---------------------------------------------------------------------
 # Keycloak & Developer Helpers
 # ---------------------------------------------------------------------
 keycloak-token-client: ## [TOOL] Fetch Keycloak JWT using client_credentials grant
@@ -255,6 +282,7 @@ git-status: ## [TOOL] Display git working tree status
 .PHONY: help up down restart build test clean ps health smoke-test \
         infra infra-up infra-down infra-restart infra-logs infra-ps \
         apps-up apps-down apps-logs \
+        ui-build ui-up ui-down ui-restart ui-logs ui-dev gurukul-ui \
         keycloak-token-client keycloak-token-user keycloak-init-user git-status \
         $(SERVICES) \
         $(foreach svc,$(SERVICES),$(svc)-up $(svc)-down $(svc)-build $(svc)-test $(svc)-clean $(svc)-run $(svc)-logs $(svc)-restart)

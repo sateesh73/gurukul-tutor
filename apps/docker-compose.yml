@@ -90,6 +90,23 @@ services:
     networks:
       - gurukul-net
 
+  gurukul-ui:
+    build:
+      context: ..
+      dockerfile: gurukul-ui/Dockerfile
+    container_name: gurukul-ui
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:80/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - gurukul-net
+
 networks:
   gurukul-net:
     external: true

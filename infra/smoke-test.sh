@@ -72,6 +72,12 @@ check_service "auth-service" 8040
 check_service "course-service" 8041
 check_service "subscription-service" 8042
 
+if ui_body=$(curl -sf "http://localhost:3000/health" 2>/dev/null) && echo "$ui_body" | grep -q '"status":"UP"'; then
+  ok "gurukul-ui is UP on :3000"
+else
+  echo "  [SKIP] gurukul-ui not running on :3000 (start with: make ui-up)"
+fi
+
 echo ""
 echo "=== Summary: $PASS passed, $FAIL failed ==="
 [ "$FAIL" -eq 0 ]
