@@ -55,8 +55,9 @@ up: infra-up apps-up ## [GLOBAL] Start full stack (infra + all microservices)
 	@echo "---------------------------------------------------------------------"
 	@echo "Stack is running:"
 	@echo "  Keycloak:       http://localhost:8081 (Admin: admin/admin)"
-	@echo "  Auth Service:   http://localhost:8040 (Health: http://localhost:8040/actuator/health)"
-	@echo "  Course Service: http://localhost:8041 (Health: http://localhost:8041/actuator/health)"
+	@echo "  Auth Service:         http://localhost:8040 (Health: http://localhost:8040/actuator/health)"
+	@echo "  Course Service:       http://localhost:8041 (Health: http://localhost:8041/actuator/health)"
+	@echo "  Subscription Service: http://localhost:8042 (Health: http://localhost:8042/actuator/health)"
 	@echo "---------------------------------------------------------------------"
 
 down: apps-down infra-down ## [GLOBAL] Stop and remove all containers (apps + infra)
@@ -108,6 +109,9 @@ health: ## [GLOBAL] Query health endpoints for all services
 	@echo ""
 	@echo "=== course-service (8041) ==="
 	@curl -s http://localhost:8041/actuator/health | jq . || curl -i http://localhost:8041/actuator/health
+	@echo ""
+	@echo "=== subscription-service (8042) ==="
+	@curl -s http://localhost:8042/actuator/health | jq . || curl -i http://localhost:8042/actuator/health
 
 # Application Compose generic targets
 apps-up: ## [GLOBAL] Start all application containers (or pass SERVICE=<name>)
