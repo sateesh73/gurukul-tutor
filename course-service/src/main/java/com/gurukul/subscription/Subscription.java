@@ -4,7 +4,7 @@ import com.gurukul.dto.SubscriptionPackage;
 import com.gurukul.dto.SubscriptionStatus;
 import lombok.*;
 import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
@@ -12,10 +12,11 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * MongoDB document representing a user's package subscription and individual course purchases.
+ * MongoDB document representing a user's package subscription and individual course purchases within a company.
  * Package-protected within the subscription feature package.
  */
 @Document(collection = "subscriptions")
+@CompoundIndex(name = "idx_user_company_sub", def = "{'userId': 1, 'companyId': 1}", unique = true)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -26,8 +27,9 @@ class Subscription {
     @Id
     private String subscriptionId;
 
-    @Indexed(unique = true)
     private String userId;
+
+    private Long companyId;
 
     @Builder.Default
     private SubscriptionPackage activePackage = SubscriptionPackage.NONE;

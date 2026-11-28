@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,9 +32,20 @@ class SecurityConfigTest {
     private MockMvc mockMvc;
 
     @Test
-    @DisplayName("Should permit unauthenticated access to /actuator/health")
+    @DisplayName("Should permit unauthenticated access to /actuator/health and restrict /actuator/env to ADMIN")
     void shouldPermitActuatorHealth() throws Exception {
         mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/actuator/env"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/actuator/env")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_STUDENT"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/actuator/env")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk());
     }
 
@@ -47,9 +59,9 @@ class SecurityConfigTest {
     }
 
     @Test
-    @DisplayName("Should allow authenticated JWT user past security filter")
+    @DisplayName("Should allow authenticated JWT user with company_id past security filter")
     void shouldAllowAuthenticatedJwt() throws Exception {
-        mockMvc.perform(get("/api/v1/courses").with(jwt()))
+        mockMvc.perform(get("/api/v1/courses").with(jwt().jwt(j -> j.claim("company_id", 1L))))
                 .andExpect(status().isOk());
     }
 
