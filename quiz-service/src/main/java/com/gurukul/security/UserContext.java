@@ -24,6 +24,20 @@ public final class UserContext {
         return authentication.getName();
     }
 
+    public static String extractUsername(Authentication authentication) {
+        if (authentication == null) {
+            return null;
+        }
+        Jwt jwt = extractJwt(authentication);
+        if (jwt != null) {
+            String preferred = jwt.getClaimAsString("preferred_username");
+            if (preferred != null && !preferred.isBlank()) {
+                return preferred;
+            }
+        }
+        return authentication.getName();
+    }
+
     public static Long extractCompanyId(Authentication authentication) {
         Jwt jwt = extractJwt(authentication);
         if (jwt == null) {
