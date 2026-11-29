@@ -14,3 +14,10 @@ subscriptionDb.createUser({
   pwd: process.env.SUBSCRIPTION_MONGO_PASSWORD || "subscriptionpass",
   roles: [{ role: "readWrite", db: "subscriptiondb" }]
 });
+
+const quizDb = db.getSiblingDB("quizdb");
+quizDb.createUser({
+  user: process.env.QUIZ_MONGO_USER || "quizuser",
+  pwd: process.env.QUIZ_MONGO_PASSWORD || "quizpass",
+  roles: [{ role: "readWrite", db: "quizdb" }]
+});

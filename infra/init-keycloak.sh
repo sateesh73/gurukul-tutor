@@ -72,6 +72,38 @@ curl -sf -X POST "${KC_URL}/admin/realms/gurukul/clients" \
   -H "Content-Type: application/json" \
   -d "${UI_CLIENT_PAYLOAD}" >/dev/null 2>&1 || true
 
+echo "Ensuring confidential client 'quiz-service' exists..."
+QUIZ_CLIENT_PAYLOAD='{
+  "clientId": "quiz-service",
+  "enabled": true,
+  "publicClient": false,
+  "secret": "gurukul-quiz-service-secret-change-me",
+  "serviceAccountsEnabled": true,
+  "directAccessGrantsEnabled": true,
+  "standardFlowEnabled": true,
+  "redirectUris": ["http://localhost:8043/*"],
+  "protocolMappers": [
+    {
+      "name": "company_id",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-usermodel-attribute-mapper",
+      "consentRequired": false,
+      "config": {
+        "user.attribute": "company_id",
+        "claim.name": "company_id",
+        "jsonType.label": "long",
+        "id.token.claim": "true",
+        "access.token.claim": "true",
+        "userinfo.token.claim": "true"
+      }
+    }
+  ]
+}'
+curl -sf -X POST "${KC_URL}/admin/realms/gurukul/clients" \
+  -H "Authorization: Bearer ${ADMIN_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "${QUIZ_CLIENT_PAYLOAD}" >/dev/null 2>&1 || true
+
 echo "Ensuring default Gurukul Admin user 'sateesh' (password: admin123)..."
 USER_ID=$(curl -sf -H "Authorization: Bearer ${ADMIN_TOKEN}" \
   "${KC_URL}/admin/realms/gurukul/users?username=sateesh" | jq -r '.[0].id // empty')

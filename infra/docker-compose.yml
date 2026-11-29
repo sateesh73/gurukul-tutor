@@ -63,6 +63,8 @@ services:
       COURSE_MONGO_PASSWORD: ${COURSE_MONGO_PASSWORD:-coursepass}
       SUBSCRIPTION_MONGO_USER: ${SUBSCRIPTION_MONGO_USER:-subscriptionuser}
       SUBSCRIPTION_MONGO_PASSWORD: ${SUBSCRIPTION_MONGO_PASSWORD:-subscriptionpass}
+      QUIZ_MONGO_USER: ${QUIZ_MONGO_USER:-quizuser}
+      QUIZ_MONGO_PASSWORD: ${QUIZ_MONGO_PASSWORD:-quizpass}
     volumes:
       - mongo-data:/data/db
       - ./init-mongo:/docker-entrypoint-initdb.d:ro

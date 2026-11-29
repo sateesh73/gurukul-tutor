@@ -90,6 +90,36 @@ services:
     networks:
       - gurukul-net
 
+  quiz-service:
+    build:
+      context: ..
+      dockerfile: quiz-service/Dockerfile
+    container_name: quiz-service
+    ports:
+      - "8043:8043"
+    environment:
+      - MONGO_HOST=mongodb
+      - MONGO_PORT=27017
+      - MONGO_DB=quizdb
+      - MONGO_USER=quizuser
+      - MONGO_PASS=quizpass
+      - MONGO_AUTH_DB=quizdb
+      - SERVER_PORT=8043
+      - KEYCLOAK_HOST=keycloak
+      - KEYCLOAK_PORT=8080
+      - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8081/realms/gurukul
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8043/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - gurukul-net
+
   gurukul-ui:
     build:
       context: ..
