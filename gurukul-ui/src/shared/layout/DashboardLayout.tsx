@@ -32,6 +32,11 @@ export function DashboardLayout() {
       visible: true,
     },
     {
+      to: '/quizzes',
+      label: 'Quizzes & Exams',
+      visible: true,
+    },
+    {
       to: '/subscriptions',
       label: 'Products & Plans',
       visible: true,
@@ -123,7 +128,7 @@ export function DashboardLayout() {
               Menu
             </button>
             <span className="text-xs font-mono text-ink-muted hidden sm:inline">
-              Multi-Tenant Platform · auth:8040 · course:8041 · subscription:8042
+              Multi-Tenant Platform · auth:8040 · course:8041 · subscription:8042 · quiz:8043
             </span>
           </div>
           <div className="flex items-center gap-3">

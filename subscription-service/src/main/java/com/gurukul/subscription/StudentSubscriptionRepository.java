@@ -10,4 +10,6 @@ interface StudentSubscriptionRepository extends MongoRepository<StudentSubscript
     Optional<StudentSubscription> findByUserIdAndCompanyIdAndProductCodeIgnoreCase(String userId, Long companyId, String productCode);
 
     List<StudentSubscription> findByUserIdAndCompanyId(String userId, Long companyId);
+
+    List<StudentSubscription> findByCompanyId(Long companyId);
 }

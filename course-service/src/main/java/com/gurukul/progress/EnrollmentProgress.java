@@ -10,7 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * MongoDB document tracking student lesson progress and certificate issuance per course.
+ * MongoDB document tracking student lesson progress, passed course quizzes, and certificate issuance per course.
  * Decoupled from Subscription so learning history persists across subscription renewals.
  * Package-protected within the progress feature package.
  */
@@ -34,6 +34,9 @@ class EnrollmentProgress {
 
     @Builder.Default
     private Set<String> completedLessonIds = new LinkedHashSet<>();
+
+    @Builder.Default
+    private Set<String> passedQuizIds = new LinkedHashSet<>();
 
     private int totalLessons;
 

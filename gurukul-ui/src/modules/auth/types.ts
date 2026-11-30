@@ -51,3 +51,11 @@ export interface CreateUserRequest {
   companyId: number
   access: AccessRole
 }
+
+export interface UpdateUserRequest {
+  username: string
+  email: string
+  password?: string
+  companyId: number
+  access: AccessRole
+}

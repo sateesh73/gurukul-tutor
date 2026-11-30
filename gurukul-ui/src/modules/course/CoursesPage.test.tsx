@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import { quizApi } from '../quiz/quizApi'
 import { courseApi } from './courseApi'
 import { CoursesPage } from './CoursesPage'
 
@@ -43,6 +45,7 @@ describe('CoursesPage', () => {
 
     vi.spyOn(courseApi, 'getCourses').mockResolvedValue([courseObj])
     vi.spyOn(courseApi, 'getMyProgress').mockResolvedValue([])
+    vi.spyOn(quizApi, 'getQuizzes').mockResolvedValue([])
     const createSpy = vi.spyOn(courseApi, 'createCourse').mockResolvedValue(courseObj)
     const addLessonSpy = vi.spyOn(courseApi, 'addLesson').mockResolvedValue({
       lessonId: 'l1',
@@ -71,7 +74,11 @@ describe('CoursesPage', () => {
     })
 
     const user = userEvent.setup()
-    render(<CoursesPage />)
+    render(
+      <MemoryRouter>
+        <CoursesPage />
+      </MemoryRouter>,
+    )
 
     expect(await screen.findByText('Calculus 101')).toBeInTheDocument()
 
@@ -138,6 +145,7 @@ describe('CoursesPage', () => {
       },
     ])
     vi.spyOn(courseApi, 'getMyProgress').mockResolvedValue([])
+    vi.spyOn(quizApi, 'getQuizzes').mockResolvedValue([])
     const completeSpy = vi.spyOn(courseApi, 'completeLesson').mockResolvedValue({
       progressId: 'p1',
       userId: '9',
@@ -151,7 +159,11 @@ describe('CoursesPage', () => {
     })
 
     const user = userEvent.setup()
-    render(<CoursesPage />)
+    render(
+      <MemoryRouter>
+        <CoursesPage />
+      </MemoryRouter>,
+    )
 
     expect(await screen.findByText('Calculus 101')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Create Course' })).not.toBeInTheDocument()
@@ -163,5 +175,110 @@ describe('CoursesPage', () => {
       expect(completeSpy).toHaveBeenCalledWith('c1', 'l1')
     })
     expect(await screen.findByText('Certificate: CERT-123')).toBeInTheDocument()
+  })
+
+  it('renders HTML5 video player for VIDEO lessons and displays Course Quizzes with Passed badge and link', async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        userId: 9,
+        username: 'student1',
+        companyId: 2,
+        accessLevel: 4,
+        isGurukulAdmin: false,
+        isCompanyAdmin: false,
+      },
+    })
+
+    vi.spyOn(courseApi, 'getCourses').mockResolvedValue([
+      {
+        courseId: 'c1',
+        companyId: 2,
+        name: 'Calculus 101',
+        price: 49,
+        subscriptionPackage: 'GOLD',
+        status: 'PUBLISHED',
+        modules: [
+          {
+            moduleId: 'm1',
+            title: 'Module 1',
+            orderIndex: 1,
+            lessons: [
+              {
+                lessonId: 'v1',
+                title: 'Video Lecture 1',
+                type: 'VIDEO',
+                durationMinutes: 12,
+                preview: true,
+              },
+            ],
+          },
+        ],
+      },
+    ])
+    vi.spyOn(courseApi, 'getMyProgress').mockResolvedValue([
+      {
+        progressId: 'p1',
+        userId: '9',
+        companyId: 2,
+        courseId: 'c1',
+        completedLessonIds: [],
+        passedQuizIds: ['q1'],
+        totalLessons: 1,
+        progressPercent: 0,
+        completed: false,
+      },
+    ])
+    vi.spyOn(quizApi, 'getQuizzes').mockResolvedValue([
+      {
+        quizId: 'q1',
+        companyId: 2,
+        courseId: 'c1',
+        createdByUsername: 'teacher1',
+        title: 'Limits Checkpoint Quiz',
+        status: 'PUBLISHED',
+        durationMinutes: 15,
+        passingPercentage: 60,
+        maxAttempts: 2,
+        totalMarks: 10,
+        questionCount: 5,
+      },
+    ])
+    vi.spyOn(courseApi, 'getLessonContent').mockResolvedValue({
+      courseId: 'c1',
+      lessonId: 'v1',
+      title: 'Video Lecture 1',
+      type: 'VIDEO',
+      preview: true,
+      accessUrl: '/media/2/c1/v1.mp4?expires=9999999999&sig=signed123',
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    })
+
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <CoursesPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Calculus 101')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /open curriculum/i }))
+
+    expect(await screen.findByText('Course Quizzes')).toBeInTheDocument()
+    expect(await screen.findByText('Limits Checkpoint Quiz')).toBeInTheDocument()
+    expect(screen.getByText('Passed')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /open course quizzes/i })).toHaveAttribute(
+      'href',
+      '/quizzes?courseId=c1',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'View' }))
+    await waitFor(() => {
+      const videoEl = document.querySelector('video')
+      expect(videoEl).not.toBeNull()
+      expect(videoEl?.hasAttribute('controls')).toBe(true)
+      expect(videoEl?.getAttribute('src')).toBe(
+        '/media/2/c1/v1.mp4?expires=9999999999&sig=signed123',
+      )
+    })
   })
 })

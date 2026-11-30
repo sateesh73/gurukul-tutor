@@ -3,6 +3,17 @@ spring:
     name: subscription-service
   mongodb:
     uri: mongodb://${MONGO_USER:subscriptionuser}:${MONGO_PASS:subscriptionpass}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DB:subscriptiondb}?authSource=${MONGO_AUTH_DB:subscriptiondb}
+  data:
+    mongodb:
+      auto-index-creation: true
+  rabbitmq:
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
   security:
     oauth2:
       client:
@@ -33,12 +44,17 @@ spring:
 server:
   port: ${SERVER_PORT:8042}
 
+app:
+  course:
+    base-url: ${COURSE_SERVICE_URL:http://localhost:8041}
+    validation-enabled: ${COURSE_VALIDATION_ENABLED:true}
+
 management:
   endpoints:
     web:
       base-path: "/actuator"
       exposure:
-        include: "health,info,metrics,env"
+        include: "health,info,metrics"
   endpoint:
     health:
       show-details: always

@@ -111,9 +111,9 @@ export function LoginPage() {
             </form>
 
             <p className="text-center text-xs text-ink-muted">
-              Need an institute account?{' '}
+              New institution or need access?{' '}
               <Link to="/signup" className="font-semibold text-brand hover:underline">
-                Create Account
+                Request Access
               </Link>
             </p>
           </Card>

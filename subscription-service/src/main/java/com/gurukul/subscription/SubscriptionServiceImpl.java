@@ -1,5 +1,6 @@
 package com.gurukul.subscription;
 
+import com.gurukul.client.CourseClient;
 import com.gurukul.dto.CompanySubscriptionDto;
 import com.gurukul.dto.EnrollCompanyProductRequest;
 import com.gurukul.dto.ProductDto;
@@ -40,6 +41,7 @@ class SubscriptionServiceImpl implements SubscriptionService {
     private final StudentSubscriptionRepository studentSubRepository;
     private final PurchaseOrderRepository orderRepository;
     private final ProductService productService;
+    private final CourseClient courseClient;
 
     @Override
     public CompanySubscriptionDto enrollCompanyProduct(Long companyId, String actorUserId, EnrollCompanyProductRequest request) {
@@ -122,6 +124,23 @@ class SubscriptionServiceImpl implements SubscriptionService {
         String code = request.productCode().trim().toUpperCase();
         requireCompanyProductActive(companyId, code);
 
+        BigDecimal orderAmount = request.amount() != null ? request.amount() : BigDecimal.ZERO;
+        if ("COURSE".equals(code)) {
+            CourseClient.CourseSummary course = courseClient.getCourseSummary(request.itemId());
+            if (course != null) {
+                if (!"PUBLISHED".equalsIgnoreCase(course.status())) {
+                    throw new IllegalArgumentException("Course is not published for purchase: " + request.itemId());
+                }
+                BigDecimal authoritativePrice = course.price() != null ? course.price() : BigDecimal.ZERO;
+                if (request.amount() == null || request.amount().compareTo(authoritativePrice) != 0) {
+                    throw new IllegalArgumentException(
+                            "Purchase amount mismatch for course " + request.itemId()
+                                    + ": expected " + authoritativePrice + " but got " + request.amount());
+                }
+                orderAmount = authoritativePrice;
+            }
+        }
+
         LocalDateTime now = LocalDateTime.now();
         StudentSubscription sub = findOrCreateStudentSub(userId, companyId, code, now);
 
@@ -136,7 +155,7 @@ class SubscriptionServiceImpl implements SubscriptionService {
         sub.setUpdatedAt(now);
 
         StudentSubscription saved = studentSubRepository.save(sub);
-        recordOrder(userId, companyId, "STUDENT_ITEM", code, request.itemId(), request.amount(), now);
+        recordOrder(userId, companyId, "STUDENT_ITEM", code, request.itemId(), orderAmount, now);
         return toStudentDto(saved);
     }
 
@@ -227,6 +246,29 @@ class SubscriptionServiceImpl implements SubscriptionService {
                 .status("COMPLETED")
                 .createdAt(now)
                 .build());
+    }
+
+    @Override
+    public int cancelAllByCompany(Long companyId) {
+        LocalDateTime now = LocalDateTime.now();
+        int cancelled = 0;
+        for (CompanySubscription sub : companySubRepository.findByCompanyId(companyId)) {
+            if (sub.getStatus() == SubscriptionStatus.ACTIVE) {
+                sub.setStatus(SubscriptionStatus.CANCELLED);
+                sub.setUpdatedAt(now);
+                companySubRepository.save(sub);
+                cancelled++;
+            }
+        }
+        for (StudentSubscription sub : studentSubRepository.findByCompanyId(companyId)) {
+            if (sub.getStatus() == SubscriptionStatus.ACTIVE) {
+                sub.setStatus(SubscriptionStatus.CANCELLED);
+                sub.setUpdatedAt(now);
+                studentSubRepository.save(sub);
+                cancelled++;
+            }
+        }
+        return cancelled;
     }
 
     private CompanySubscriptionDto toCompanyDto(CompanySubscription sub) {

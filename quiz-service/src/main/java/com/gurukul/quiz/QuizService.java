@@ -1,5 +1,6 @@
 package com.gurukul.quiz;
 
+import com.gurukul.client.CourseClient;
 import com.gurukul.dto.*;
 import com.gurukul.exception.BadRequestException;
 import com.gurukul.exception.ResourceNotFoundException;
@@ -17,8 +18,11 @@ import java.util.*;
 public class QuizService {
 
     private final QuizRepository quizRepository;
+    private final CourseClient courseClient;
 
     public QuizDto create(Long companyId, String userId, String username, UpsertQuizRequest request) {
+        String normalizedCourseId = normalizeCourseId(request.courseId());
+        courseClient.validateCourseExists(normalizedCourseId);
         List<Quiz.QuizQuestion> normalizedQuestions = normalizeAndValidateQuestions(request.questions());
         int totalMarks = normalizedQuestions.stream().mapToInt(Quiz.QuizQuestion::getMarks).sum();
 
@@ -26,7 +30,7 @@ public class QuizService {
                 .companyId(companyId)
                 .createdByUserId(userId)
                 .createdByUsername(username)
-                .courseId(request.courseId())
+                .courseId(normalizedCourseId)
                 .title(request.title().trim())
                 .description(request.description())
                 .category(request.category())
@@ -49,10 +53,12 @@ public class QuizService {
 
     public QuizDto update(Long companyId, String quizId, String userId, UpsertQuizRequest request) {
         Quiz quiz = getOwnedQuiz(companyId, quizId, userId);
+        String normalizedCourseId = normalizeCourseId(request.courseId());
+        courseClient.validateCourseExists(normalizedCourseId);
         List<Quiz.QuizQuestion> normalizedQuestions = normalizeAndValidateQuestions(request.questions());
         int totalMarks = normalizedQuestions.stream().mapToInt(Quiz.QuizQuestion::getMarks).sum();
 
-        quiz.setCourseId(request.courseId());
+        quiz.setCourseId(normalizedCourseId);
         quiz.setTitle(request.title().trim());
         quiz.setDescription(request.description());
         quiz.setCategory(request.category());
@@ -116,12 +122,55 @@ public class QuizService {
         return page.map(this::toSummaryDto);
     }
 
-    public Quiz getQuizEntity(Long companyId, String quizId) {
+    public QuizDto getQuizForInternalUse(Long companyId, String quizId) {
+        return toDto(getQuizEntity(companyId, quizId), true);
+    }
+
+    public QuizDto getOwnedQuizDto(Long companyId, String quizId, String userId) {
+        return toDto(getOwnedQuiz(companyId, quizId, userId), true);
+    }
+
+    public Map<String, Boolean> getShowResultsImmediatelyMap(Long companyId, Collection<String> quizIds) {
+        if (quizIds == null || quizIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, Boolean> result = new HashMap<>();
+        for (Quiz quiz : quizRepository.findByCompanyIdAndQuizIdIn(companyId, quizIds)) {
+            result.put(quiz.getQuizId(), quiz.isShowResultsImmediately());
+        }
+        return result;
+    }
+
+    private String normalizeCourseId(String courseId) {
+        return StringUtils.hasText(courseId) ? courseId.trim() : null;
+    }
+
+    public int archiveByCompany(Long companyId) {
+        return archiveList(quizRepository.findByCompanyId(companyId));
+    }
+
+    public int archiveByCompanyAndCourse(Long companyId, String courseId) {
+        return archiveList(quizRepository.findByCompanyIdAndCourseId(companyId, courseId));
+    }
+
+    private int archiveList(List<Quiz> quizzes) {
+        int archived = 0;
+        for (Quiz q : quizzes) {
+            if (q.getStatus() != QuizStatus.ARCHIVED) {
+                q.setStatus(QuizStatus.ARCHIVED);
+                quizRepository.save(q);
+                archived++;
+            }
+        }
+        return archived;
+    }
+
+    Quiz getQuizEntity(Long companyId, String quizId) {
         return quizRepository.findByQuizIdAndCompanyId(quizId, companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Quiz not found: " + quizId));
     }
 
-    public Quiz getOwnedQuiz(Long companyId, String quizId, String userId) {
+    Quiz getOwnedQuiz(Long companyId, String quizId, String userId) {
         Quiz quiz = getQuizEntity(companyId, quizId);
         if (!Objects.equals(quiz.getCreatedByUserId(), userId)) {
             throw new AccessDeniedException("Access denied: Only the teacher who created this quiz can modify or delete it.");

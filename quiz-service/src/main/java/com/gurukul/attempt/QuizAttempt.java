@@ -11,12 +11,14 @@ import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * MongoDB document representing a student's timed MCQ exam attempt and computed score.
+ * MongoDB document representing a student's timed MCQ exam attempt, persisted shuffle order, and computed score.
  */
 @Document(collection = "quiz_attempts")
 @CompoundIndexes({
@@ -27,7 +29,7 @@ import java.util.Set;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class QuizAttempt {
+class QuizAttempt {
 
     @Id
     private String attemptId;
@@ -45,6 +47,18 @@ public class QuizAttempt {
     private int attemptNumber;
 
     private AttemptStatus status;
+
+    /**
+     * Persisted question order at attempt creation so saveAnswers/resume never re-shuffle.
+     */
+    @Builder.Default
+    private List<String> questionOrder = new ArrayList<>();
+
+    /**
+     * Persisted option order per questionId at attempt creation so saveAnswers/resume never re-shuffle.
+     */
+    @Builder.Default
+    private Map<String, List<String>> optionOrders = new HashMap<>();
 
     /**
      * Map of questionId -> selected optionIds.

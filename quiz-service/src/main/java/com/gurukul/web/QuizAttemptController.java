@@ -35,7 +35,8 @@ public class QuizAttemptController {
                 UserContext.requireCompanyId(authentication),
                 quizId,
                 UserContext.extractUserId(authentication),
-                UserContext.extractUsername(authentication)));
+                UserContext.extractUsername(authentication),
+                UserContext.hasStaffRole(authentication)));
     }
 
     @PutMapping("/{quizId}/attempts/{attemptId}/answers")

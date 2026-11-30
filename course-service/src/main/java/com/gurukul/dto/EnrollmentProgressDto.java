@@ -9,6 +9,7 @@ public record EnrollmentProgressDto(
         Long companyId,
         String courseId,
         Set<String> completedLessonIds,
+        Set<String> passedQuizIds,
         int totalLessons,
         double progressPercent,
         boolean completed,

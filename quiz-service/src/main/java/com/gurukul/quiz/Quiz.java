@@ -30,7 +30,7 @@ import java.util.Set;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class Quiz {
+class Quiz {
 
     @Id
     private String quizId;

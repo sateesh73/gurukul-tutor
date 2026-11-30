@@ -6,6 +6,7 @@ import com.gurukul.dto.SubscriptionPackage;
 import lombok.*;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -21,7 +22,12 @@ import java.util.Set;
  * Package-protected within the course feature package.
  */
 @Document(collection = "courses")
-@CompoundIndex(name = "idx_company_course_name", def = "{'companyId': 1, 'name': 1}", unique = true)
+@CompoundIndexes({
+    @CompoundIndex(name = "idx_company_course_name", def = "{'companyId': 1, 'name': 1}", unique = true),
+    @CompoundIndex(name = "idx_company_course_status", def = "{'companyId': 1, 'status': 1}"),
+    @CompoundIndex(name = "idx_company_status_pkg", def = "{'companyId': 1, 'status': 1, 'subscriptionPackage': 1}"),
+    @CompoundIndex(name = "idx_company_course_batch", def = "{'companyId': 1, 'batchIds': 1}")
+})
 @Getter
 @Setter
 @NoArgsConstructor

@@ -92,4 +92,21 @@ class ProgressServiceTest {
         assertThatThrownBy(() -> progressService.completeLesson("student-1", COMPANY_1, courseWithLessons.courseId(), "unknown-lesson"))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    @DisplayName("Should record passed course quiz IDs idempotently on enrollment progress")
+    void shouldRecordQuizPassed() {
+        String userId = "student-quiz-1";
+
+        EnrollmentProgressDto first = progressService.recordQuizPassed(userId, COMPANY_1, courseWithLessons.courseId(), "quiz-1");
+        assertThat(first.passedQuizIds()).containsExactly("quiz-1");
+        assertThat(first.totalLessons()).isEqualTo(2);
+
+        EnrollmentProgressDto second = progressService.recordQuizPassed(userId, COMPANY_1, courseWithLessons.courseId(), "quiz-2");
+        assertThat(second.passedQuizIds()).containsExactlyInAnyOrder("quiz-1", "quiz-2");
+
+        // Re-recording quiz-1 is idempotent
+        EnrollmentProgressDto repeat = progressService.recordQuizPassed(userId, COMPANY_1, courseWithLessons.courseId(), "quiz-1");
+        assertThat(repeat.passedQuizIds()).containsExactlyInAnyOrder("quiz-1", "quiz-2");
+    }
 }

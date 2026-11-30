@@ -81,6 +81,7 @@ export interface EnrollmentProgressDto {
   companyId: number
   courseId: string
   completedLessonIds: string[]
+  passedQuizIds?: string[]
   totalLessons: number
   progressPercent: number
   completed: boolean

@@ -67,6 +67,14 @@ else
 fi
 
 echo ""
+echo "=== 4b. RabbitMQ Broker Check ==="
+if docker exec gurukul-rabbitmq rabbitmq-diagnostics -q ping >/dev/null 2>&1; then
+  ok "RabbitMQ broker healthy on :5672"
+else
+  fail "RabbitMQ broker ping failed"
+fi
+
+echo ""
 echo "=== 5. Microservice Actuator Health Smoke Checks ==="
 check_service() {
   local name="$1"

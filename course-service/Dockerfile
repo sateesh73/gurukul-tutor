@@ -39,7 +39,7 @@ RUN apk add --no-cache curl && \
     adduser -u 1001 -S appuser -G appuser
 
 WORKDIR /app
-RUN chown appuser:appuser /app
+RUN mkdir -p /app/uploads/courses && chown -R appuser:appuser /app /app/uploads/courses
 
 # Copy extracted Spring Boot layers in order from least-frequently to most-frequently changed
 COPY --from=builder --chown=appuser:appuser /build/extracted/dependencies/ ./

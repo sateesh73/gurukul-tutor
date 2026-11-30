@@ -1,5 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { getStoredToken, setStoredToken } from '../../shared/api/apiClient'
+import {
+  AUTH_EXPIRED_EVENT,
+  AUTH_REFRESHED_EVENT,
+  clearStoredAuth,
+  getStoredRefreshToken,
+  getStoredToken,
+  registerTokenRefresher,
+  setStoredRefreshToken,
+  setStoredToken,
+} from '../../shared/api/apiClient'
 import { authApi } from './authApi'
 import { ACCESS_LEVEL_MAP, type AccessRole, type AuthUser } from './types'
 
@@ -91,6 +100,74 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
   const [loading, setLoading] = useState(false)
 
+  const logout = useCallback(() => {
+    clearStoredAuth()
+    setToken(null)
+    setUser(null)
+  }, [])
+
+  const refreshSession = useCallback(async (): Promise<string | null> => {
+    const rt = getStoredRefreshToken()
+    if (!rt) {
+      return null
+    }
+    try {
+      const resp = await authApi.refreshWithKeycloak(rt)
+      if (!resp.access_token) {
+        return null
+      }
+      setStoredToken(resp.access_token)
+      if (resp.refresh_token) {
+        setStoredRefreshToken(resp.refresh_token)
+      }
+      setToken(resp.access_token)
+      return resp.access_token
+    } catch {
+      return null
+    }
+  }, [])
+
+  useEffect(() => {
+    registerTokenRefresher(refreshSession)
+    const onExpired = () => {
+      clearStoredAuth()
+      setToken(null)
+      setUser(null)
+    }
+    const onRefreshed = (e: Event) => {
+      const nextToken = (e as CustomEvent<{ token?: string }>).detail?.token
+      if (nextToken) {
+        setToken(nextToken)
+      }
+    }
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired)
+    window.addEventListener(AUTH_REFRESHED_EVENT, onRefreshed)
+    return () => {
+      registerTokenRefresher(null)
+      window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired)
+      window.removeEventListener(AUTH_REFRESHED_EVENT, onRefreshed)
+    }
+  }, [refreshSession])
+
+  // Proactive session refresh before JWT expires
+  useEffect(() => {
+    if (!token) return
+    const claims = decodeJwtPayload(token)
+    if (!claims?.exp) return
+    const rt = getStoredRefreshToken()
+    if (!rt) return
+
+    const msUntilRefresh = Math.max(0, claims.exp * 1000 - Date.now() - 60_000)
+    const timerId = window.setTimeout(() => {
+      void refreshSession().then((next) => {
+        if (!next) {
+          logout()
+        }
+      })
+    }, msUntilRefresh)
+    return () => window.clearTimeout(timerId)
+  }, [token, refreshSession, logout])
+
   useEffect(() => {
     if (!token) {
       setUser(null)
@@ -98,13 +175,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const parsed = buildAuthUser(token)
     if (!parsed) {
-      setStoredToken(null)
+      clearStoredAuth()
       setToken(null)
       setUser(null)
       return
     }
     setUser(parsed)
-    // Enrich with auth-service /me if available
     authApi
       .getMe()
       .then((me) => {
@@ -131,22 +207,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const resp = await authApi.loginWithKeycloak(username, password)
       setStoredToken(resp.access_token)
+      if (resp.refresh_token) {
+        setStoredRefreshToken(resp.refresh_token)
+      }
       setToken(resp.access_token)
       const parsed = buildAuthUser(resp.access_token)
       if (!parsed) {
-        throw new Error('Invalid JWT received from Keycloak')
+        throw new Error('Invalid session token received')
       }
       setUser(parsed)
       return parsed
     } finally {
       setLoading(false)
     }
-  }, [])
-
-  const logout = useCallback(() => {
-    setStoredToken(null)
-    setToken(null)
-    setUser(null)
   }, [])
 
   const hasMinAccess = useCallback(

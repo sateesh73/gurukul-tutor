@@ -60,7 +60,8 @@ public final class UserContext {
         }
         return authentication.getAuthorities().stream()
                 .map(a -> a.getAuthority())
-                .anyMatch(auth -> "ROLE_ADMIN".equals(auth)
+                .anyMatch(auth -> "ROLE_GURUKUL_ADMIN".equals(auth)
+                        || "ROLE_ADMIN".equals(auth)
                         || "ROLE_ASSOCIATE".equals(auth)
                         || "ROLE_TEACHER".equals(auth));
     }
@@ -71,7 +72,9 @@ public final class UserContext {
         }
         return authentication.getAuthorities().stream()
                 .map(a -> a.getAuthority())
-                .anyMatch(auth -> "ROLE_ADMIN".equals(auth) || "ROLE_ASSOCIATE".equals(auth));
+                .anyMatch(auth -> "ROLE_GURUKUL_ADMIN".equals(auth)
+                        || "ROLE_ADMIN".equals(auth)
+                        || "ROLE_ASSOCIATE".equals(auth));
     }
 
     private static Jwt extractJwt(Authentication authentication) {

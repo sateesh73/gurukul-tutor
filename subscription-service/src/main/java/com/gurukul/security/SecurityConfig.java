@@ -124,7 +124,12 @@ class SecurityConfig {
             decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(validators));
             return decoder;
         } else if (StringUtils.hasText(issuerUri)) {
-            return JwtDecoders.fromIssuerLocation(issuerUri);
+            JwtDecoder decoder = JwtDecoders.fromIssuerLocation(issuerUri);
+            if (decoder instanceof NimbusJwtDecoder nimbus) {
+                validators.add(JwtValidators.createDefaultWithIssuer(issuerUri));
+                nimbus.setJwtValidator(new DelegatingOAuth2TokenValidator<>(validators));
+            }
+            return decoder;
         }
         return token -> {
             throw new BadJwtException("No JWT decoder configured");

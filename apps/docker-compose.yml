@@ -20,9 +20,16 @@ services:
       - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8081/realms/gurukul
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_PORT=5672
+      - KEYCLOAK_SYNC_ENABLED=true
+      - KEYCLOAK_ADMIN_URL=http://keycloak:8080
+      - KEYCLOAK_REALM=gurukul
+      - KEYCLOAK_ADMIN_USERNAME=${KEYCLOAK_ADMIN:-admin}
+      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-admin}
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:8040/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8040/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -50,9 +57,17 @@ services:
       - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8081/realms/gurukul
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_PORT=5672
+      - COURSE_SERVICE_URL=http://course-service:8041
+      - SUBSCRIPTION_SERVICE_URL=http://subscription-service:8042
+      - MEDIA_UPLOAD_DIR=/app/uploads/courses
+      - MEDIA_SIGNING_SECRET=${MEDIA_SIGNING_SECRET:-gurukul-dev-media-signing-secret-change-me}
+    volumes:
+      - course-media:/app/uploads/courses
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:8041/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8041/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -80,9 +95,12 @@ services:
       - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8081/realms/gurukul
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_PORT=5672
+      - COURSE_SERVICE_URL=http://course-service:8041
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:8042/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8042/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -110,9 +128,13 @@ services:
       - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8081/realms/gurukul
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_PORT=5672
+      - COURSE_SERVICE_URL=http://course-service:8041
+      - SUBSCRIPTION_SERVICE_URL=http://subscription-service:8042
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:8043/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8043/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -136,6 +158,9 @@ services:
       start_period: 10s
     networks:
       - gurukul-net
+
+volumes:
+  course-media:
 
 networks:
   gurukul-net:

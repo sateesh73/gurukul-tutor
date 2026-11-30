@@ -1,6 +1,7 @@
 package com.gurukul.authservice.user;
 
 import com.gurukul.authservice.dto.CreateUserRequest;
+import com.gurukul.authservice.dto.UpdateUserRequest;
 import com.gurukul.authservice.dto.UserDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,9 +20,17 @@ public interface UserService {
 
     UserDto findByUsername(String username);
 
+    UserDto findByUsernameIgnoreCase(String username);
+
+    UserDto findByEmail(String email);
+
+    UserDto findByEmailIgnoreCase(String email);
+
     List<UserDto> findByCompanyId(Long companyId);
 
     Page<UserDto> findByCompanyId(Long companyId, Pageable pageable);
+
+    UserDto update(Long userId, UpdateUserRequest request);
 
     UserDto update(Long userId, CreateUserRequest request);
 

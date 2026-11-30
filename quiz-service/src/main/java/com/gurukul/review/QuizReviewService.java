@@ -3,7 +3,6 @@ package com.gurukul.review;
 import com.gurukul.dto.*;
 import com.gurukul.exception.BadRequestException;
 import com.gurukul.exception.ResourceNotFoundException;
-import com.gurukul.quiz.Quiz;
 import com.gurukul.quiz.QuizService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -26,8 +25,8 @@ public class QuizReviewService {
 
     public QuizReviewDto submitOrUpdateReview(
             Long companyId, String quizId, String userId, String username, CreateReviewRequest request) {
-        Quiz quiz = quizService.getQuizEntity(companyId, quizId);
-        if (quiz.getStatus() != QuizStatus.PUBLISHED) {
+        QuizDto quiz = quizService.getQuizForInternalUse(companyId, quizId);
+        if (quiz.status() != QuizStatus.PUBLISHED) {
             throw new BadRequestException("Feedback can only be submitted for published quizzes.");
         }
 
@@ -50,7 +49,7 @@ public class QuizReviewService {
     public QuizReviewDto addTeacherResponse(
             Long companyId, String quizId, String reviewId, String teacherUserId, String teacherUsername,
             TeacherReviewResponseRequest request) {
-        quizService.getOwnedQuiz(companyId, quizId, teacherUserId);
+        quizService.getOwnedQuizDto(companyId, quizId, teacherUserId);
         QuizReview review = reviewRepository.findByReviewIdAndCompanyIdAndQuizId(reviewId, companyId, quizId)
                 .orElseThrow(() -> new ResourceNotFoundException("Review not found: " + reviewId));
 
@@ -61,7 +60,7 @@ public class QuizReviewService {
     }
 
     public QuizReviewSummaryDto getReviewsForQuiz(Long companyId, String quizId) {
-        quizService.getQuizEntity(companyId, quizId);
+        quizService.getQuizForInternalUse(companyId, quizId);
         List<QuizReview> reviews = reviewRepository.findByCompanyIdAndQuizIdOrderByCreatedAtDesc(companyId, quizId);
 
         double avg = reviews.isEmpty()
@@ -93,7 +92,7 @@ public class QuizReviewService {
             if (!isTeacher) {
                 throw new AccessDeniedException("Access denied: You can only delete your own review.");
             }
-            quizService.getOwnedQuiz(companyId, quizId, userId);
+            quizService.getOwnedQuizDto(companyId, quizId, userId);
         }
         reviewRepository.delete(review);
     }

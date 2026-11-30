@@ -1,7 +1,23 @@
-import { describe, expect, it, vi } from 'vitest'
-import { ApiError, apiClient, getStoredToken, setStoredToken } from './apiClient'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  AUTH_EXPIRED_EVENT,
+  AUTH_REFRESHED_EVENT,
+  ApiError,
+  apiClient,
+  clearStoredAuth,
+  getStoredRefreshToken,
+  getStoredToken,
+  registerTokenRefresher,
+  setStoredRefreshToken,
+  setStoredToken,
+} from './apiClient'
 
 describe('apiClient', () => {
+  beforeEach(() => {
+    clearStoredAuth()
+    registerTokenRefresher(null)
+    vi.restoreAllMocks()
+  })
   it('stores and retrieves JWT token from localStorage', () => {
     expect(getStoredToken()).toBeNull()
     setStoredToken('abc.def.ghi')
@@ -88,5 +104,110 @@ describe('apiClient', () => {
 
     const err = new ApiError(401, 'UNAUTHORIZED', 'Invalid token')
     expect(err.status).toBe(401)
+  })
+
+  it('retries once after 401 when token refresh succeeds and emits auth-refreshed', async () => {
+    setStoredToken('expired-tok')
+    setStoredRefreshToken('refresh-123')
+    const refreshedEvents: string[] = []
+    const onRefreshed = (e: Event) => {
+      refreshedEvents.push((e as CustomEvent<{ token: string }>).detail.token)
+    }
+    window.addEventListener(AUTH_REFRESHED_EVENT, onRefreshed)
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/protocol/openid-connect/token')) {
+        return new Response(
+          JSON.stringify({ access_token: 'fresh-tok', refresh_token: 'refresh-456' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      const auth = new Headers(init?.headers).get('Authorization')
+      if (auth === 'Bearer fresh-tok') {
+        return new Response(JSON.stringify({ data: 'ok' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({ message: 'Expired' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+
+    const res = await apiClient.get<{ data: string }>('/api/v1/protected')
+    expect(res).toEqual({ data: 'ok' })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(getStoredToken()).toBe('fresh-tok')
+    expect(getStoredRefreshToken()).toBe('refresh-456')
+    expect(refreshedEvents).toEqual(['fresh-tok'])
+    window.removeEventListener(AUTH_REFRESHED_EVENT, onRefreshed)
+  })
+
+  it('deduplicates concurrent 401 refreshes across parallel requests', async () => {
+    setStoredToken('expired-tok')
+    setStoredRefreshToken('refresh-123')
+    let refreshCalls = 0
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/protocol/openid-connect/token')) {
+        refreshCalls += 1
+        return new Response(JSON.stringify({ access_token: 'fresh-tok' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      const auth = new Headers(init?.headers).get('Authorization')
+      if (auth === 'Bearer fresh-tok') {
+        return new Response(JSON.stringify({ path: url }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({ message: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+
+    const [r1, r2] = await Promise.all([
+      apiClient.get<{ path: string }>('/api/v1/one'),
+      apiClient.get<{ path: string }>('/api/v1/two'),
+    ])
+    expect(r1.path).toBe('/api/v1/one')
+    expect(r2.path).toBe('/api/v1/two')
+    expect(refreshCalls).toBe(1)
+  })
+
+  it('clears stored auth and dispatches gurukul:auth-expired when refresh fails on 401', async () => {
+    setStoredToken('expired-tok')
+    setStoredRefreshToken('bad-refresh')
+    let expiredFired = false
+    const onExpired = () => {
+      expiredFired = true
+    }
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired)
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/protocol/openid-connect/token')) {
+        return new Response(JSON.stringify({ error: 'invalid_grant' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({ message: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+
+    await expect(apiClient.get('/api/v1/protected')).rejects.toMatchObject({ status: 401 })
+    expect(expiredFired).toBe(true)
+    expect(getStoredToken()).toBeNull()
+    expect(getStoredRefreshToken()).toBeNull()
+    window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired)
   })
 })

@@ -7,7 +7,7 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import java.util.List;
 import java.util.Optional;
 
-public interface QuizReviewRepository extends MongoRepository<QuizReview, String> {
+interface QuizReviewRepository extends MongoRepository<QuizReview, String> {
 
     Optional<QuizReview> findByReviewIdAndCompanyIdAndQuizId(String reviewId, Long companyId, String quizId);
 

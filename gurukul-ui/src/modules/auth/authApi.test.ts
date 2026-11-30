@@ -61,10 +61,39 @@ describe('authApi', () => {
     await authApi.createUser(userReq)
     expect(postSpy).toHaveBeenCalledWith('/api/v1/users', userReq)
 
-    await authApi.updateUser(5, userReq)
-    expect(putSpy).toHaveBeenCalledWith('/api/v1/users/5', userReq)
+    await authApi.updateUser(5, {
+      username: 'teacher1',
+      email: 't1@mit.edu',
+      companyId: 2,
+      access: 'TEACHER',
+    })
+    expect(putSpy).toHaveBeenCalledWith('/api/v1/users/5', {
+      username: 'teacher1',
+      email: 't1@mit.edu',
+      companyId: 2,
+      access: 'TEACHER',
+    })
 
     await authApi.deleteUser(5)
     expect(delSpy).toHaveBeenCalledWith('/api/v1/users/5')
+  })
+
+  it('calls token endpoint with grant_type=refresh_token for refreshWithKeycloak', async () => {
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
+      access_token: 'fresh-tok',
+      refresh_token: 'fresh-ref',
+      expires_in: 300,
+      token_type: 'Bearer',
+    })
+
+    const res = await authApi.refreshWithKeycloak('old-ref-123')
+    expect(res.access_token).toBe('fresh-tok')
+    const [url, body, opts] = postSpy.mock.calls[0]
+    expect(url).toBe('/realms/gurukul/protocol/openid-connect/token')
+    expect(body).toBeInstanceOf(URLSearchParams)
+    expect((body as URLSearchParams).get('grant_type')).toBe('refresh_token')
+    expect((body as URLSearchParams).get('refresh_token')).toBe('old-ref-123')
+    expect((body as URLSearchParams).get('client_id')).toBe('gurukul-ui')
+    expect(opts).toEqual({ skipAuth: true })
   })
 })

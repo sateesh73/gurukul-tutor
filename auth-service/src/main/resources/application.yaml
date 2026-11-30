@@ -41,6 +41,16 @@ spring:
           # Fetches public keys over the internal Docker network without calling localhost:8081
           jwk-set-uri: http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8081}/realms/${KEYCLOAK_REALM:gurukul}/protocol/openid-connect/certs
 
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:8040,http://localhost:8041,http://localhost:8042,http://localhost:8043}
+  keycloak:
+    sync-enabled: ${KEYCLOAK_SYNC_ENABLED:false}
+    admin-url: ${KEYCLOAK_ADMIN_URL:http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8081}}
+    realm: ${KEYCLOAK_REALM:gurukul}
+    admin-username: ${KEYCLOAK_ADMIN_USERNAME:admin}
+    admin-password: ${KEYCLOAK_ADMIN_PASSWORD:admin}
+
 server:
   port: ${SERVER_PORT:8040}
 
@@ -48,8 +58,8 @@ management:
   endpoints:
     web:
       base-path: "/actuator"
-    exposure:
-      include: "health,info,metrics,env"
+      exposure:
+        include: "health,info,metrics"
   endpoint:
     health:
       show-details: always

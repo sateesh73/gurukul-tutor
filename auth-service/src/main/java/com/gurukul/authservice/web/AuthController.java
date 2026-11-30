@@ -2,13 +2,17 @@ package com.gurukul.authservice.web;
 
 import com.gurukul.authservice.dto.UserDto;
 import com.gurukul.authservice.exception.ResourceNotFoundException;
+import com.gurukul.authservice.security.JwtUtils;
 import com.gurukul.authservice.security.UserContext;
 import com.gurukul.authservice.user.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @Slf4j
 @RestController
@@ -19,34 +23,30 @@ public class AuthController {
     private final UserService userService;
 
     @GetMapping("/me")
-    public ResponseEntity<UserDto> getMe(
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
-            Authentication authentication) {
-        log.debug("GET /api/v1/auth/me called. headerUserId={}, authentication={}", headerUserId, authentication);
+    public ResponseEntity<UserDto> getMe(Authentication authentication) {
+        log.debug("GET /api/v1/auth/me called for principal={}", authentication != null ? authentication.getName() : null);
 
-        // 1. If explicit gateway header is provided
-        if (headerUserId != null) {
-            return ResponseEntity.ok(userService.findById(headerUserId));
-        }
-
-        // 2. If authenticated via Spring Security / Keycloak JWT
         if (authentication != null && authentication.isAuthenticated()) {
-            String username = authentication.getName();
-            if (username != null && userService.existsByUsername(username)) {
-                return ResponseEntity.ok(userService.findByUsername(username));
-            }
-
-            // Check preferred_username claim from JWT
-            String preferredUsername = UserContext.getCurrentUsername();
-            if (preferredUsername != null && userService.existsByUsername(preferredUsername)) {
-                return ResponseEntity.ok(userService.findByUsername(preferredUsername));
-            }
-
-            // Check email claim from JWT
-            String email = UserContext.getEmail();
-            if (email != null) {
+            String preferredUsername = JwtUtils.getClaimAsString("preferred_username");
+            if (StringUtils.hasText(preferredUsername)) {
                 try {
-                    return ResponseEntity.ok(userService.findByUsername(email));
+                    return ResponseEntity.ok(userService.findByUsernameIgnoreCase(preferredUsername));
+                } catch (ResourceNotFoundException ignored) {
+                }
+            }
+
+            String name = authentication.getName();
+            if (StringUtils.hasText(name) && !name.equalsIgnoreCase(preferredUsername)) {
+                try {
+                    return ResponseEntity.ok(userService.findByUsernameIgnoreCase(name));
+                } catch (ResourceNotFoundException ignored) {
+                }
+            }
+
+            String email = UserContext.getEmail();
+            if (StringUtils.hasText(email)) {
+                try {
+                    return ResponseEntity.ok(userService.findByEmail(email));
                 } catch (ResourceNotFoundException ignored) {
                 }
             }

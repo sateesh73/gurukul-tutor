@@ -37,12 +37,51 @@ describe('CompanyAdminDashboardPage', () => {
       access: 'STUDENT',
       enabled: true,
     })
+    const updateUserSpy = vi.spyOn(authApi, 'updateUser').mockResolvedValue({
+      userId: 11,
+      username: 'ananya',
+      email: 'ananya@oxford.edu',
+      companyId: 2,
+      access: 'ASSOCIATE',
+      enabled: true,
+    })
     const deleteUserSpy = vi.spyOn(authApi, 'deleteUser').mockResolvedValue(undefined)
 
     const user = userEvent.setup()
     render(<CompanyAdminDashboardPage />)
 
     expect(await screen.findByText('ananya')).toBeInTheDocument()
+
+    // Edit member with optional password left blank
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByText('Edit Member #11')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Leave blank to keep current password')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText(/access role/i), 'ASSOCIATE')
+    await user.click(screen.getByRole('button', { name: /update member/i }))
+
+    await waitFor(() => {
+      expect(updateUserSpy).toHaveBeenCalledWith(11, {
+        username: 'ananya',
+        email: 'ananya@oxford.edu',
+        companyId: 2,
+        access: 'ASSOCIATE',
+      })
+    })
+
+    // Edit member with an explicit new password
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.type(screen.getByLabelText(/new password \(optional\)/i), 'newpass99')
+    await user.click(screen.getByRole('button', { name: /update member/i }))
+
+    await waitFor(() => {
+      expect(updateUserSpy).toHaveBeenCalledWith(11, {
+        username: 'ananya',
+        email: 'ananya@oxford.edu',
+        password: 'newpass99',
+        companyId: 2,
+        access: 'TEACHER',
+      })
+    })
 
     await user.type(screen.getByLabelText(/username/i), 'rohit')
     await user.type(screen.getByLabelText(/email/i), 'rohit@oxford.edu')

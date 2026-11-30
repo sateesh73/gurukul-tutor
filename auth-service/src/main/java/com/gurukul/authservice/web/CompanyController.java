@@ -3,10 +3,12 @@ package com.gurukul.authservice.web;
 import com.gurukul.authservice.company.CompanyService;
 import com.gurukul.authservice.dto.CompanyDto;
 import com.gurukul.authservice.dto.CreateCompanyRequest;
+import com.gurukul.authservice.events.AuthEventPublisher;
 import com.gurukul.authservice.security.TenantSecurityService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
@@ -26,6 +28,7 @@ public class CompanyController {
 
     private final CompanyService companyService;
     private final TenantSecurityService tenantSecurity;
+    private final AuthEventPublisher authEventPublisher;
 
     @PostMapping
     public ResponseEntity<CompanyDto> create(@Valid @RequestBody CreateCompanyRequest request) {
@@ -58,7 +61,11 @@ public class CompanyController {
         if (companyId == null) {
             return ResponseEntity.ok(Page.empty(pageable));
         }
-        return ResponseEntity.ok(companyService.findAll(pageable));
+        return ResponseEntity.ok(new PageImpl<>(
+                pageable.getPageNumber() == 0 ? List.of(companyService.findById(companyId)) : List.of(),
+                pageable,
+                1
+        ));
     }
 
     @GetMapping("/{id}")
@@ -73,8 +80,8 @@ public class CompanyController {
     public ResponseEntity<CompanyDto> update(
             @PathVariable Long id,
             @Valid @RequestBody CreateCompanyRequest request) {
-        if (!tenantSecurity.canAccessCompany(id)) {
-            throw new AccessDeniedException("Access denied: Cannot modify company details for company ID " + id);
+        if (!tenantSecurity.isCompanyAdmin(id)) {
+            throw new AccessDeniedException("Access denied: Only company admin or Gurukul Admin can modify company details for company ID " + id);
         }
         if (!tenantSecurity.isGurukulAdmin()) {
             CompanyDto current = companyService.findById(id);
@@ -92,5 +99,6 @@ public class CompanyController {
             throw new AccessDeniedException("Access denied: Only Gurukul Admin has permission to delete a company.");
         }
         companyService.delete(id);
+        authEventPublisher.publishCompanyDeleted(id);
     }
 }

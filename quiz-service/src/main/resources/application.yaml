@@ -3,6 +3,17 @@ spring:
     name: quiz-service
   mongodb:
     uri: mongodb://${MONGO_USER:quizuser}:${MONGO_PASS:quizpass}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DB:quizdb}?authSource=${MONGO_AUTH_DB:quizdb}
+  data:
+    mongodb:
+      auto-index-creation: true
+  rabbitmq:
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
   security:
     oauth2:
       client:
@@ -33,12 +44,20 @@ spring:
 server:
   port: ${SERVER_PORT:8043}
 
+app:
+  course:
+    base-url: ${COURSE_SERVICE_URL:http://localhost:8041}
+    validation-enabled: ${COURSE_VALIDATION_ENABLED:true}
+  subscription:
+    base-url: ${SUBSCRIPTION_SERVICE_URL:http://localhost:8042}
+    enforcement-enabled: ${SUBSCRIPTION_ENFORCEMENT_ENABLED:true}
+
 management:
   endpoints:
     web:
       base-path: "/actuator"
       exposure:
-        include: "health,info,metrics,env"
+        include: "health,info,metrics"
   endpoint:
     health:
       show-details: always

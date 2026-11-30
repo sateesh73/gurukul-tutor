@@ -181,7 +181,7 @@ class CourseControllerTest {
     @Test
     @DisplayName("Draft courses are hidden from students until published by staff")
     void shouldHideDraftCoursesFromStudentsUntilPublished() throws Exception {
-        CourseDto draft = courseService.create(1L, new CreateCourseRequest(
+        CourseDto draft = courseService.create(1L, "teacher-1", new CreateCourseRequest(
                 "Draft-Course-" + System.nanoTime(),
                 "Not yet published",
                 new BigDecimal("30.00"),
@@ -195,7 +195,7 @@ class CourseControllerTest {
 
         var studentJwt = jwt().jwt(j -> j.claim("company_id", 1L))
                 .authorities(new SimpleGrantedAuthority("ROLE_STUDENT"));
-        var teacherJwt = jwt().jwt(j -> j.claim("company_id", 1L))
+        var teacherJwt = jwt().jwt(j -> j.subject("teacher-1").claim("company_id", 1L))
                 .authorities(new SimpleGrantedAuthority("ROLE_TEACHER"));
 
         mockMvc.perform(get("/api/v1/courses/" + draft.courseId()).with(studentJwt))
@@ -255,6 +255,21 @@ class CourseControllerTest {
                         .content(objectMapper.writeValueAsString(updateReq)))
                 .andExpect(status().isForbidden());
 
+        // Course with empty instructorIds denies ROLE_TEACHER while ADMIN can still manage
+        CourseDto unassignedCourse = courseService.create(1L, new CreateCourseRequest(
+                "Unassigned-Course-" + System.nanoTime(),
+                "No assigned instructors",
+                new BigDecimal("15.00"),
+                SubscriptionPackage.NONE
+        ));
+        mockMvc.perform(put("/api/v1/courses/" + unassignedCourse.courseId())
+                        .with(teacher1Jwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateReq)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/v1/courses/" + unassignedCourse.courseId()).with(adminJwt))
+                .andExpect(status().isNoContent());
+
         // Admin can update and delete
         mockMvc.perform(delete("/api/v1/courses/" + batchCourse.courseId()).with(adminJwt))
                 .andExpect(status().isNoContent());
@@ -288,7 +303,9 @@ class CourseControllerTest {
                         .with(company1Student))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.preview").value(true))
-                .andExpect(jsonPath("$.accessUrl").isNotEmpty());
+                .andExpect(jsonPath("$.accessUrl").value(org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("expires="),
+                        org.hamcrest.Matchers.containsString("sig="))));
 
         mockMvc.perform(get("/api/v1/courses/" + gatedCourse.courseId() + "/lessons/l-preview/content")
                         .with(company2Student))

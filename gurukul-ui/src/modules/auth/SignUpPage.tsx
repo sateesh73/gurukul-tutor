@@ -1,48 +1,20 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { ApiError } from '../../shared/api/apiClient'
+import { Link } from 'react-router'
+import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { Card } from '../../shared/components/Card'
-import { Input, Select } from '../../shared/components/Input'
+import { Input } from '../../shared/components/Input'
 import { ThemeToggle } from '../../shared/components/ThemeToggle'
-import { authApi } from './authApi'
-import type { AccessRole } from './types'
 
 export function SignUpPage() {
-  const navigate = useNavigate()
-  const [username, setUsername] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [companyId, setCompanyId] = useState('1')
-  const [access, setAccess] = useState<AccessRole>('STUDENT')
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
+  const [institutionName, setInstitutionName] = useState('')
+  const [contactEmail, setContactEmail] = useState('')
+  const [submitted, setSubmitted] = useState(false)
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleRequestAccess = (e: FormEvent) => {
     e.preventDefault()
-    setError(null)
-    setSuccess(null)
-    setSubmitting(true)
-    try {
-      await authApi.createUser({
-        username: username.trim(),
-        email: email.trim(),
-        password,
-        companyId: Number(companyId),
-        access,
-      })
-      setSuccess('Account created! Redirecting to Sign In...')
-      setTimeout(() => navigate('/login'), 1200)
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message)
-      } else {
-        setError('Unable to create account right now. Please try again.')
-      }
-    } finally {
-      setSubmitting(false)
-    }
+    if (!institutionName.trim() || !contactEmail.trim()) return
+    setSubmitted(true)
   }
 
   return (
@@ -58,78 +30,66 @@ export function SignUpPage() {
       </header>
 
       <div className="flex-1 flex items-center justify-center px-6 py-10">
-        <Card className="max-w-md w-full p-8 space-y-6">
-          <div className="space-y-1.5">
-            <h1 className="font-display text-2xl font-bold text-ink">Create Account</h1>
-            <p className="text-sm text-ink-muted">
-              Register an account under your school or institute.
+        <Card className="max-w-lg w-full p-8 space-y-6">
+          <div className="space-y-2">
+            <Badge tone="tertiary">Institution Onboarding</Badge>
+            <h1 className="font-display text-2xl font-bold text-ink">Request Access</h1>
+            <p className="text-sm text-ink-muted leading-relaxed">
+              Accounts on Gurukul Tutor are provisioned directly by your school, college, or
+              coaching institute administrator to keep every organization&apos;s workspace isolated
+              and secure.
             </p>
           </div>
 
-          {error && (
-            <div className="rounded-lg bg-danger-container px-4 py-3 text-xs font-medium text-on-danger-container">
-              {error}
-            </div>
-          )}
-          {success && (
-            <div className="rounded-lg bg-success-container px-4 py-3 text-xs font-medium text-on-success-container">
-              {success}
-            </div>
-          )}
+          <div className="rounded-xl border border-outline-variant/60 bg-surface-low p-4 space-y-2 text-xs text-ink-muted">
+            <p className="font-semibold text-ink">How to get started:</p>
+            <ul className="list-disc pl-4 space-y-1">
+              <li>
+                <strong>Students &amp; Faculty:</strong> Ask your institution&apos;s Company Admin
+                to invite your account from the Institution Dashboard.
+              </li>
+              <li>
+                <strong>New Partner Institutions:</strong> Submit your details below to connect with
+                our platform onboarding team.
+              </li>
+            </ul>
+          </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <Input
-              label="Username"
-              placeholder="e.g. priya.nair"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-            />
-            <Input
-              label="Email"
-              type="email"
-              placeholder="priya@institute.edu"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <Input
-              label="Password"
-              type="password"
-              placeholder="Minimum 6 characters"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <div className="grid grid-cols-2 gap-3">
+          {submitted ? (
+            <div className="rounded-lg bg-success-container px-4 py-3 text-xs font-medium text-ink space-y-1">
+              <p className="font-semibold">Onboarding Request Recorded</p>
+              <p>
+                Thank you! Our team will reach out to <strong>{contactEmail}</strong> regarding{' '}
+                <strong>{institutionName}</strong>.
+              </p>
+            </div>
+          ) : (
+            <form onSubmit={handleRequestAccess} className="space-y-4">
               <Input
-                label="Institution ID"
-                type="number"
-                min={1}
-                value={companyId}
-                onChange={(e) => setCompanyId(e.target.value)}
+                label="Institution / Organization Name"
+                placeholder="e.g. Horizon Academy"
+                value={institutionName}
+                onChange={(e) => setInstitutionName(e.target.value)}
                 required
               />
-              <Select
-                label="Role"
-                value={access}
-                onChange={(e) => setAccess(e.target.value as AccessRole)}
-              >
-                <option value="STUDENT">Student</option>
-                <option value="TEACHER">Teacher</option>
-                <option value="ASSOCIATE">Associate</option>
-                <option value="TEMP">Guest</option>
-              </Select>
-            </div>
-            <Button type="submit" className="w-full py-2.5" disabled={submitting}>
-              {submitting ? 'Creating Account...' : 'Create Account'}
-            </Button>
-          </form>
+              <Input
+                label="Administrator Email"
+                type="email"
+                placeholder="admin@horizonacademy.edu"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                required
+              />
+              <Button type="submit" className="w-full py-2.5">
+                Request Institution Onboarding
+              </Button>
+            </form>
+          )}
 
           <p className="text-center text-xs text-ink-muted">
-            Already registered?{' '}
+            Already have credentials?{' '}
             <Link to="/login" className="font-semibold text-brand hover:underline">
-              Sign In
+              Back to Sign In
             </Link>
           </p>
         </Card>

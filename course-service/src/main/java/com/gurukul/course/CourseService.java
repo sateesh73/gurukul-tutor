@@ -29,6 +29,7 @@ public interface CourseService {
     CourseDto updateStatus(Long companyId, String courseId, String callerUserId, boolean canManageAll, CourseStatus status);
     void delete(Long companyId, String courseId);
     void delete(Long companyId, String courseId, String callerUserId, boolean canManageAll);
+    int archiveAllByCompany(Long companyId);
 
     // Lesson CRUD & media upload
     LessonDto addLesson(Long companyId, String callerUserId, boolean canManageAll,

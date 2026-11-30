@@ -33,25 +33,36 @@ class SecurityConfigTest {
     private MockMvc mockMvc;
 
     @Test
-    @DisplayName("Should permit unauthenticated access to /actuator/health and restrict /actuator/env to ADMIN")
+    @DisplayName("Should permit /actuator/health and /actuator/info, restrict /actuator/metrics to ADMIN+, and return 404 for /actuator/env")
     void shouldPermitActuatorHealth() throws Exception {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/actuator/env"))
+        mockMvc.perform(get("/actuator/info"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/actuator/metrics"))
                 .andExpect(status().isUnauthorized());
 
-        mockMvc.perform(get("/actuator/env")
+        mockMvc.perform(get("/actuator/metrics")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_STUDENT"))))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/actuator/env")
+        mockMvc.perform(get("/actuator/metrics")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
                 .andExpect(header().string("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate"))
                 .andExpect(header().string("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"));
+
+        mockMvc.perform(get("/actuator/metrics")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GURUKUL_ADMIN"))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/actuator/env")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isNotFound());
     }
 
     @Test

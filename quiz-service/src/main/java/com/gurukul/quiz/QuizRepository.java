@@ -5,10 +5,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface QuizRepository extends MongoRepository<Quiz, String> {
+interface QuizRepository extends MongoRepository<Quiz, String> {
 
     List<Quiz> findByCompanyId(Long companyId);
 
@@ -23,4 +24,6 @@ public interface QuizRepository extends MongoRepository<Quiz, String> {
     List<Quiz> findByCompanyIdAndCourseIdAndStatus(Long companyId, String courseId, QuizStatus status);
 
     Optional<Quiz> findByQuizIdAndCompanyId(String quizId, Long companyId);
+
+    List<Quiz> findByCompanyIdAndQuizIdIn(Long companyId, Collection<String> quizIds);
 }

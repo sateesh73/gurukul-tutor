@@ -5,6 +5,7 @@ import com.gurukul.authservice.company.CompanyService;
 import com.gurukul.authservice.dto.CompanyDto;
 import com.gurukul.authservice.dto.CreateCompanyRequest;
 import com.gurukul.authservice.dto.CreateUserRequest;
+import com.gurukul.authservice.dto.UpdateUserRequest;
 import com.gurukul.authservice.dto.UserDto;
 import com.gurukul.authservice.exception.DuplicateResourceException;
 import com.gurukul.authservice.exception.ResourceNotFoundException;
@@ -322,5 +323,30 @@ class UserServiceTest extends BaseIntegrationTest {
         assertThat(page).isNotNull();
         assertThat(page.getSize()).isEqualTo(2);
         assertThat(page.getContent()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("Should lookup users case-insensitively by username/email and validate optional password on UpdateUserRequest")
+    void findIgnoreCaseAndUpdateUserRequest() {
+        UserDto created = userService.create(new CreateUserRequest(
+                "Case.User", "Case.User@Gurukul.com", "OriginalPass@2026", 1L, "STUDENT"));
+
+        assertThat(userService.findByUsernameIgnoreCase("case.user").userId()).isEqualTo(created.userId());
+        assertThat(userService.findByEmail("CASE.USER@GURUKUL.COM").userId()).isEqualTo(created.userId());
+        assertThat(userService.findByEmailIgnoreCase("case.user@gurukul.com").userId()).isEqualTo(created.userId());
+
+        // Blank password retains existing hash
+        String originalHash = userRepository.findById(created.userId()).orElseThrow().getPassword();
+        UserDto updated = userService.update(created.userId(), new UpdateUserRequest(
+                "Case.User.Updated", "Case.User@Gurukul.com", "   ", 1L, "TEACHER"));
+        assertThat(updated.username()).isEqualTo("Case.User.Updated");
+        assertThat(updated.access()).isEqualTo(Access.TEACHER);
+        assertThat(userRepository.findById(created.userId()).orElseThrow().getPassword()).isEqualTo(originalHash);
+
+        // Short non-blank password throws IllegalArgumentException
+        assertThatThrownBy(() -> userService.update(created.userId(), new UpdateUserRequest(
+                "Case.User.Updated", "Case.User@Gurukul.com", "123", 1L, "TEACHER")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("at least 6 characters");
     }
 }

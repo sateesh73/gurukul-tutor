@@ -25,7 +25,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class QuizReview {
+class QuizReview {
 
     @Id
     private String reviewId;

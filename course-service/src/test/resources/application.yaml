@@ -1,6 +1,14 @@
 spring:
   application:
     name: course-service
+  data:
+    mongodb:
+      auto-index-creation: true
+  rabbitmq:
+    dynamic: false
+    listener:
+      simple:
+        auto-startup: false
   security:
     oauth2:
       resourceserver:
@@ -14,13 +22,19 @@ server:
 app:
   media:
     upload-dir: ${java.io.tmpdir}/gurukul-course-media-test
+    signing-secret: test-media-signing-secret-0123456789
+  subscription:
+    enforcement-enabled: false
 
 management:
+  health:
+    rabbit:
+      enabled: false
   endpoints:
     web:
       base-path: "/actuator"
       exposure:
-        include: "health,info,metrics,env"
+        include: "health,info,metrics"
   endpoint:
     health:
       show-details: always

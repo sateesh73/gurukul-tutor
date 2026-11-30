@@ -13,8 +13,10 @@ export default defineConfig({
       '/api/v1/companies': 'http://localhost:8040',
       '/api/v1/courses': 'http://localhost:8041',
       '/api/v1/progress': 'http://localhost:8041',
+      '/media': 'http://localhost:8041',
       '/api/v1/products': 'http://localhost:8042',
       '/api/v1/subscriptions': 'http://localhost:8042',
+      '/api/v1/quizzes': 'http://localhost:8043',
     },
   },
 })

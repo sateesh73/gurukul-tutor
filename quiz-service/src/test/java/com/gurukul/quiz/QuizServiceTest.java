@@ -1,5 +1,6 @@
 package com.gurukul.quiz;
 
+import com.gurukul.client.CourseClient;
 import com.gurukul.dto.*;
 import com.gurukul.exception.BadRequestException;
 import com.gurukul.exception.ResourceNotFoundException;
@@ -24,11 +25,14 @@ class QuizServiceTest {
     @Mock
     private QuizRepository quizRepository;
 
+    @Mock
+    private CourseClient courseClient;
+
     private QuizService quizService;
 
     @BeforeEach
     void setUp() {
-        quizService = new QuizService(quizRepository);
+        quizService = new QuizService(quizRepository, courseClient);
     }
 
     @Test

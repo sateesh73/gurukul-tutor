@@ -1,11 +1,29 @@
 import { apiClient } from '../../shared/api/apiClient'
-import type { CompanyDto, CreateCompanyRequest, CreateUserRequest, UserDto } from './types'
+import type {
+  CompanyDto,
+  CreateCompanyRequest,
+  CreateUserRequest,
+  UpdateUserRequest,
+  UserDto,
+} from './types'
 
-interface KeycloakTokenResponse {
+export interface KeycloakTokenResponse {
   access_token: string
   refresh_token?: string
   expires_in: number
   token_type: string
+}
+
+function buildTokenForm(extra: Record<string, string>): URLSearchParams {
+  const params = new URLSearchParams({
+    client_id: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'gurukul-ui',
+    ...extra,
+  })
+  const clientSecret = import.meta.env.VITE_KEYCLOAK_CLIENT_SECRET
+  if (clientSecret) {
+    params.set('client_secret', clientSecret)
+  }
+  return params
 }
 
 /**
@@ -13,20 +31,19 @@ interface KeycloakTokenResponse {
  */
 export const authApi = {
   loginWithKeycloak: (username: string, password: string) => {
-    const params = new URLSearchParams({
-      grant_type: 'password',
-      client_id: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'gurukul-ui',
-      username,
-      password,
-    })
-    const clientSecret = import.meta.env.VITE_KEYCLOAK_CLIENT_SECRET
-    if (clientSecret) {
-      params.set('client_secret', clientSecret)
-    }
     const realm = import.meta.env.VITE_KEYCLOAK_REALM || 'gurukul'
     return apiClient.post<KeycloakTokenResponse>(
       `/realms/${realm}/protocol/openid-connect/token`,
-      params,
+      buildTokenForm({ grant_type: 'password', username, password }),
+      { skipAuth: true },
+    )
+  },
+
+  refreshWithKeycloak: (refreshToken: string) => {
+    const realm = import.meta.env.VITE_KEYCLOAK_REALM || 'gurukul'
+    return apiClient.post<KeycloakTokenResponse>(
+      `/realms/${realm}/protocol/openid-connect/token`,
+      buildTokenForm({ grant_type: 'refresh_token', refresh_token: refreshToken }),
       { skipAuth: true },
     )
   },
@@ -53,7 +70,7 @@ export const authApi = {
 
   createUser: (req: CreateUserRequest) => apiClient.post<UserDto>('/api/v1/users', req),
 
-  updateUser: (id: number, req: CreateUserRequest) =>
+  updateUser: (id: number, req: UpdateUserRequest) =>
     apiClient.put<UserDto>(`/api/v1/users/${id}`, req),
 
   deleteUser: (id: number) => apiClient.delete<void>(`/api/v1/users/${id}`),

@@ -84,13 +84,15 @@ class QuizControllerTest {
                         .content(body))
                 .andExpect(status().isForbidden());
 
-        // Admin without TEACHER role cannot create quiz -> 403
-        mockMvc.perform(post("/api/v1/quizzes")
-                        .with(jwt().jwt(j -> j.subject("adm-1").claim("company_id", 2L))
-                                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isForbidden());
+        // Admin, Gurukul Admin, and Associate without TEACHER role cannot create quiz -> 403
+        for (String role : new String[]{"ROLE_ADMIN", "ROLE_GURUKUL_ADMIN", "ROLE_ASSOCIATE"}) {
+            mockMvc.perform(post("/api/v1/quizzes")
+                            .with(jwt().jwt(j -> j.subject("staff-" + role).claim("company_id", 2L))
+                                    .authorities(new SimpleGrantedAuthority(role)))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     @Test
@@ -180,11 +182,34 @@ class QuizControllerTest {
                 .andExpect(jsonPath("$.passRatePercentage").value(100.0))
                 .andExpect(jsonPath("$.averagePercentage").value(100.0));
 
-        // 8. Student cannot delete teacher's quiz -> 403
+        // 8. Student, GURUKUL_ADMIN, and ASSOCIATE cannot mutate quiz, reply to reviews, or view teacher analytics -> 403
         mockMvc.perform(delete("/api/v1/quizzes/" + quizId)
                         .with(jwt().jwt(j -> j.subject("stu-1").claim("company_id", 2L))
                                 .authorities(new SimpleGrantedAuthority("ROLE_STUDENT"))))
                 .andExpect(status().isForbidden());
+
+        for (String role : new String[]{"ROLE_GURUKUL_ADMIN", "ROLE_ASSOCIATE", "ROLE_ADMIN"}) {
+            var nonTeacher = jwt().jwt(j -> j.subject("non-teacher").claim("company_id", 2L))
+                    .authorities(new SimpleGrantedAuthority(role));
+            mockMvc.perform(put("/api/v1/quizzes/" + quizId)
+                            .with(nonTeacher)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(teacherBody))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(patch("/api/v1/quizzes/" + quizId + "/status")
+                            .param("status", "ARCHIVED")
+                            .with(nonTeacher))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(delete("/api/v1/quizzes/" + quizId).with(nonTeacher))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/quizzes/" + quizId + "/analytics").with(nonTeacher))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(patch("/api/v1/quizzes/" + quizId + "/reviews/" + review.reviewId() + "/response")
+                            .with(nonTeacher)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(new TeacherReviewResponseRequest("Blocked"))))
+                    .andExpect(status().isForbidden());
+        }
 
         // 9. Owning teacher deletes quiz -> 204
         mockMvc.perform(delete("/api/v1/quizzes/" + quizId)

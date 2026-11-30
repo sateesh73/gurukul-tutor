@@ -1,11 +1,19 @@
 package com.gurukul.authservice.web;
 
 import com.gurukul.authservice.BaseIntegrationTest;
+import com.gurukul.authservice.company.CompanyService;
+import com.gurukul.authservice.dto.CompanyDto;
+import com.gurukul.authservice.dto.CreateCompanyRequest;
+import com.gurukul.authservice.dto.CreateUserRequest;
+import com.gurukul.authservice.dto.UserDto;
+import com.gurukul.authservice.user.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.startsWith;
@@ -20,6 +28,18 @@ class UserControllerTest extends BaseIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private CompanyService companyService;
+
+    @Autowired
+    private UserService userService;
+
+    private static JwtRequestPostProcessor gurukulAdminJwt() {
+        return jwt()
+                .authorities(new SimpleGrantedAuthority("ROLE_GURUKUL_ADMIN"), new SimpleGrantedAuthority("ROLE_ADMIN"))
+                .jwt(j -> j.claim("preferred_username", "sateesh").claim("company_id", 1L));
+    }
+
     @Test
     @DisplayName("GET /api/v1/users - Should reject unauthenticated requests with 401 Unauthorized")
     void shouldReturnUnauthorizedWithoutJwt() throws Exception {
@@ -30,9 +50,8 @@ class UserControllerTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/users - Should register new academic faculty via REST API with valid JWT")
+    @DisplayName("POST /api/v1/users - Should register new academic faculty via REST API with GURUKUL_ADMIN JWT")
     void shouldCreateUser() throws Exception {
-        // Enrolled under Gurukul (ID 1)
         String requestBody = """
                 {
                     "username": "dr.vikas.swarup",
@@ -44,7 +63,7 @@ class UserControllerTest extends BaseIntegrationTest {
                 """;
 
         mockMvc.perform(post("/api/v1/users")
-                        .with(jwt().jwt(j -> j.claim("preferred_username", "sateesh.kumar")))
+                        .with(gurukulAdminJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isCreated())
@@ -55,10 +74,10 @@ class UserControllerTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("GET /api/v1/users - Should retrieve all registered members via REST API with JWT")
+    @DisplayName("GET /api/v1/users - Should retrieve all registered members via REST API with GURUKUL_ADMIN JWT")
     void shouldGetAllUsers() throws Exception {
         mockMvc.perform(get("/api/v1/users")
-                        .with(jwt().jwt(j -> j.claim("preferred_username", "sateesh.kumar"))))
+                        .with(gurukulAdminJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
     }
@@ -66,7 +85,6 @@ class UserControllerTest extends BaseIntegrationTest {
     @Test
     @DisplayName("GET /api/v1/users/{id} - Should fetch user profile by ID with JWT")
     void shouldGetUserById() throws Exception {
-        // Create user
         String createBody = """
                 {
                     "username": "kavita.krishnan",
@@ -78,7 +96,7 @@ class UserControllerTest extends BaseIntegrationTest {
                 """;
 
         String responseBody = mockMvc.perform(post("/api/v1/users")
-                                .with(jwt().jwt(j -> j.claim("preferred_username", "sateesh.kumar")))
+                                .with(gurukulAdminJwt())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(createBody))
                 .andExpect(status().isCreated())
@@ -89,9 +107,8 @@ class UserControllerTest extends BaseIntegrationTest {
 
         long userId = extractUserId(responseBody);
 
-        // Fetch user
         mockMvc.perform(get("/api/v1/users/" + userId)
-                        .with(jwt().jwt(j -> j.claim("preferred_username", "sateesh.kumar"))))
+                        .with(gurukulAdminJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("kavita.krishnan"))
                 .andExpect(jsonPath("$.email").value("kavita.krishnan@tcs.com"))
@@ -99,80 +116,140 @@ class UserControllerTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("PUT /api/v1/users/{id} - Should update member details with JWT")
-    void shouldUpdateUser() throws Exception {
-        // Create user first
-        String createBody = """
-                {
-                    "username": "alok.nath",
-                    "email": "alok.nath@gurukul.com",
-                    "password": "InitialPassword@2026",
-                    "companyId": 1,
-                    "role": "STUDENT"
-                }
-                """;
+    @DisplayName("PUT /api/v1/users/{id} - Should support UpdateUserRequest with optional password and reject short password with 400")
+    void shouldUpdateUserAndValidateOptionalPassword() throws Exception {
+        UserDto created = userService.create(new CreateUserRequest(
+                "alok.nath", "alok.nath@gurukul.com", "InitialPassword@2026", 1L, "STUDENT"
+        ));
 
-        String responseBody = mockMvc.perform(post("/api/v1/users")
-                                .with(jwt().jwt(j -> j.claim("preferred_username", "sateesh.kumar")))
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(createBody))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-
-        long userId = extractUserId(responseBody);
-
-        // Update to faculty
-        String updateBody = """
+        // Update without password (blank string) -> succeeds
+        String updateWithoutPassword = """
                 {
                     "username": "prof.alok.nath",
                     "email": "prof.alok.nath@gurukul.com",
-                    "password": "PromotedPassword#2026",
+                    "password": "",
                     "companyId": 1,
                     "role": "TEACHER"
                 }
                 """;
 
-        mockMvc.perform(put("/api/v1/users/" + userId)
-                        .with(jwt().jwt(j -> j.claim("preferred_username", "sateesh.kumar")))
+        mockMvc.perform(put("/api/v1/users/" + created.userId())
+                        .with(gurukulAdminJwt())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(updateBody))
+                        .content(updateWithoutPassword))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("prof.alok.nath"))
                 .andExpect(jsonPath("$.email").value("prof.alok.nath@gurukul.com"))
                 .andExpect(jsonPath("$.access").value("TEACHER"));
-    }
 
-    @Test
-    @DisplayName("DELETE /api/v1/users/{id} - Should delete member account via REST API with JWT")
-    void shouldDeleteUser() throws Exception {
-        // Create user to delete
-        String createBody = """
+        // Non-blank password < 6 chars -> 400 BAD_REQUEST
+        String shortPasswordBody = """
                 {
-                    "username": "sunita.williams",
-                    "email": "sunita.williams@nasa.gov",
-                    "password": "NasaPassword!2026",
+                    "username": "prof.alok.nath",
+                    "email": "prof.alok.nath@gurukul.com",
+                    "password": "123",
                     "companyId": 1,
-                    "role": "STUDENT"
+                    "role": "TEACHER"
                 }
                 """;
 
-        String responseBody = mockMvc.perform(post("/api/v1/users")
-                                .with(jwt().jwt(j -> j.claim("preferred_username", "sateesh.kumar")))
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(createBody))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
+        mockMvc.perform(put("/api/v1/users/" + created.userId())
+                        .with(gurukulAdminJwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(shortPasswordBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("BAD_REQUEST"));
+    }
 
-        long userId = extractUserId(responseBody);
+    @Test
+    @DisplayName("DELETE /api/v1/users/{id} - Should delete member account via REST API with GURUKUL_ADMIN JWT")
+    void shouldDeleteUser() throws Exception {
+        UserDto created = userService.create(new CreateUserRequest(
+                "sunita.williams", "sunita.williams@nasa.gov", "NasaPassword!2026", 1L, "STUDENT"
+        ));
 
-        // Delete user
-        mockMvc.perform(delete("/api/v1/users/" + userId)
-                        .with(jwt().jwt(j -> j.claim("preferred_username", "sateesh.kumar"))))
+        mockMvc.perform(delete("/api/v1/users/" + created.userId())
+                        .with(gurukulAdminJwt()))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("RBAC negative tests - TEACHER/STUDENT/TEMP cannot list company users or read other profiles, ASSOCIATE cannot create/manage ADMIN")
+    void shouldEnforceRbacAcrossRoles() throws Exception {
+        CompanyDto company = companyService.create(new CreateCompanyRequest("RBAC Academy", "RBAC_ACAD"));
+        UserDto companyAdmin = userService.create(new CreateUserRequest(
+                "rbac.admin", "rbac.admin@rbac.edu", "AdminPass@123", company.companyId(), "ADMIN"
+        ));
+        UserDto student1 = userService.create(new CreateUserRequest(
+                "rbac.student1", "student1@rbac.edu", "StudPass@123", company.companyId(), "STUDENT"
+        ));
+        UserDto student2 = userService.create(new CreateUserRequest(
+                "rbac.student2", "student2@rbac.edu", "StudPass@123", company.companyId(), "STUDENT"
+        ));
+
+        for (String role : new String[]{"ROLE_TEACHER", "ROLE_STUDENT", "ROLE_TEMP"}) {
+            JwtRequestPostProcessor caller = jwt()
+                    .authorities(new SimpleGrantedAuthority(role))
+                    .jwt(j -> j.claim("preferred_username", "rbac.student1").claim("company_id", company.companyId()));
+
+            mockMvc.perform(get("/api/v1/users").with(caller)).andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/users/page").with(caller)).andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/users/company/" + company.companyId()).with(caller)).andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/users/company/" + company.companyId() + "/page").with(caller)).andExpect(status().isForbidden());
+        }
+
+        // Student can access self by ID and username, but not another user
+        JwtRequestPostProcessor studentCaller = jwt()
+                .authorities(new SimpleGrantedAuthority("ROLE_STUDENT"))
+                .jwt(j -> j.claim("preferred_username", "rbac.student1").claim("company_id", company.companyId()));
+
+        mockMvc.perform(get("/api/v1/users/" + student1.userId()).with(studentCaller)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/users/username/rbac.student1").with(studentCaller)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/users/" + student2.userId()).with(studentCaller)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/users/username/rbac.student2").with(studentCaller)).andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/v1/users/" + student2.userId()).with(studentCaller)).andExpect(status().isForbidden());
+
+        // ASSOCIATE restrictions
+        JwtRequestPostProcessor associateCaller = jwt()
+                .authorities(new SimpleGrantedAuthority("ROLE_ASSOCIATE"))
+                .jwt(j -> j.claim("preferred_username", "rbac.assoc").claim("company_id", company.companyId()));
+
+        // ASSOCIATE can list company users and create TEACHER
+        mockMvc.perform(get("/api/v1/users/company/" + company.companyId()).with(associateCaller))
+                .andExpect(status().isOk());
+
+        String createAdminPayload = String.format("""
+                {
+                    "username": "rogue.admin",
+                    "email": "rogue.admin@rbac.edu",
+                    "password": "Password@123",
+                    "companyId": %d,
+                    "role": "ADMIN"
+                }
+                """, company.companyId());
+        mockMvc.perform(post("/api/v1/users")
+                        .with(associateCaller)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createAdminPayload))
+                .andExpect(status().isForbidden());
+
+        // ASSOCIATE cannot update or delete an ADMIN
+        mockMvc.perform(put("/api/v1/users/" + companyAdmin.userId())
+                        .with(associateCaller)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"rbac.admin\",\"email\":\"rbac.admin@rbac.edu\",\"role\":\"TEACHER\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/v1/users/" + companyAdmin.userId())
+                        .with(associateCaller))
+                .andExpect(status().isForbidden());
+
+        // ASSOCIATE cannot promote a STUDENT to ADMIN
+        mockMvc.perform(put("/api/v1/users/" + student1.userId())
+                        .with(associateCaller)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"rbac.student1\",\"email\":\"student1@rbac.edu\",\"role\":\"ADMIN\"}"))
+                .andExpect(status().isForbidden());
     }
 
     private long extractUserId(String json) {

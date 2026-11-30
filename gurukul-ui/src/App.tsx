@@ -7,6 +7,7 @@ import { LoginPage } from './modules/auth/LoginPage'
 import { ProtectedRoute } from './modules/auth/ProtectedRoute'
 import { SignUpPage } from './modules/auth/SignUpPage'
 import { CoursesPage } from './modules/course/CoursesPage'
+import { QuizzesPage } from './modules/quiz/QuizzesPage'
 import { SubscriptionsPage } from './modules/subscription/SubscriptionsPage'
 import { DashboardLayout } from './shared/layout/DashboardLayout'
 import { ThemeProvider } from './shared/theme/ThemeProvider'
@@ -45,6 +46,7 @@ export function App() {
                 }
               />
               <Route path="/courses" element={<CoursesPage />} />
+              <Route path="/quizzes" element={<QuizzesPage />} />
               <Route path="/subscriptions" element={<SubscriptionsPage />} />
             </Route>
 

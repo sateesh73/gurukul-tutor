@@ -1,6 +1,7 @@
 package com.gurukul.authservice.web;
 
 import com.gurukul.authservice.dto.CreateUserRequest;
+import com.gurukul.authservice.dto.UpdateUserRequest;
 import com.gurukul.authservice.dto.UserDto;
 import com.gurukul.authservice.security.TenantSecurityService;
 import com.gurukul.authservice.user.UserService;
@@ -29,7 +30,7 @@ public class UserController {
 
     @PostMapping
     public ResponseEntity<UserDto> create(@Valid @RequestBody CreateUserRequest request) {
-        if (!tenantSecurity.canCreateUserInCompany(request.companyId())) {
+        if (!tenantSecurity.canCreateUserInCompany(request.companyId(), request.role())) {
             throw new AccessDeniedException("Access denied: You cannot create users for company ID " + request.companyId());
         }
         UserDto created = userService.create(request);
@@ -43,8 +44,8 @@ public class UserController {
             return ResponseEntity.ok(userService.findAll());
         }
         Long companyId = tenantSecurity.getCurrentCompanyId();
-        if (companyId == null) {
-            return ResponseEntity.ok(List.of());
+        if (!tenantSecurity.canReadUsersInCompany(companyId)) {
+            throw new AccessDeniedException("Access denied: You do not have permission to list company users.");
         }
         return ResponseEntity.ok(userService.findByCompanyId(companyId));
     }
@@ -55,8 +56,8 @@ public class UserController {
             return ResponseEntity.ok(userService.findAll(pageable));
         }
         Long companyId = tenantSecurity.getCurrentCompanyId();
-        if (companyId == null) {
-            return ResponseEntity.ok(Page.empty(pageable));
+        if (!tenantSecurity.canReadUsersInCompany(companyId)) {
+            throw new AccessDeniedException("Access denied: You do not have permission to list company users.");
         }
         return ResponseEntity.ok(userService.findByCompanyId(companyId, pageable));
     }
@@ -74,12 +75,12 @@ public class UserController {
         if (!tenantSecurity.canAccessUsername(username)) {
             throw new AccessDeniedException("Access denied: You cannot view user with username " + username);
         }
-        return ResponseEntity.ok(userService.findByUsername(username));
+        return ResponseEntity.ok(userService.findByUsernameIgnoreCase(username));
     }
 
     @GetMapping("/company/{companyId}")
     public ResponseEntity<List<UserDto>> findByCompanyId(@PathVariable Long companyId) {
-        if (!tenantSecurity.canAccessCompany(companyId)) {
+        if (!tenantSecurity.canReadUsersInCompany(companyId)) {
             throw new AccessDeniedException("Access denied: You cannot view users of company ID " + companyId);
         }
         return ResponseEntity.ok(userService.findByCompanyId(companyId));
@@ -89,7 +90,7 @@ public class UserController {
     public ResponseEntity<Page<UserDto>> findByCompanyIdPaged(
             @PathVariable Long companyId,
             @PageableDefault(size = 20) Pageable pageable) {
-        if (!tenantSecurity.canAccessCompany(companyId)) {
+        if (!tenantSecurity.canReadUsersInCompany(companyId)) {
             throw new AccessDeniedException("Access denied: You cannot view users of company ID " + companyId);
         }
         return ResponseEntity.ok(userService.findByCompanyId(companyId, pageable));
@@ -98,8 +99,8 @@ public class UserController {
     @PutMapping("/{id}")
     public ResponseEntity<UserDto> update(
             @PathVariable Long id,
-            @Valid @RequestBody CreateUserRequest request) {
-        if (!tenantSecurity.canAccessUser(id)) {
+            @Valid @RequestBody UpdateUserRequest request) {
+        if (!tenantSecurity.canManageUser(id, request.role())) {
             throw new AccessDeniedException("Access denied: You cannot modify user with ID " + id);
         }
         if (request.companyId() != null && !tenantSecurity.isGurukulAdmin()) {
@@ -114,7 +115,7 @@ public class UserController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
-        if (!tenantSecurity.canAccessUser(id)) {
+        if (!tenantSecurity.canManageUser(id, null)) {
             throw new AccessDeniedException("Access denied: You cannot delete user with ID " + id);
         }
         userService.delete(id);

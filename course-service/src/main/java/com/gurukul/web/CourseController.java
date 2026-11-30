@@ -1,6 +1,8 @@
 package com.gurukul.web;
 
+import com.gurukul.client.SubscriptionClient;
 import com.gurukul.course.CourseService;
+import com.gurukul.course.MediaUrlSigner;
 import com.gurukul.dto.CourseDto;
 import com.gurukul.dto.CourseModuleDto;
 import com.gurukul.dto.CourseStatus;
@@ -8,6 +10,7 @@ import com.gurukul.dto.CreateCourseRequest;
 import com.gurukul.dto.LessonContentDto;
 import com.gurukul.dto.LessonDto;
 import com.gurukul.dto.SubscriptionPackage;
+import com.gurukul.events.CourseEventPublisher;
 import com.gurukul.exception.ResourceNotFoundException;
 import com.gurukul.security.UserContext;
 import jakarta.validation.Valid;
@@ -19,13 +22,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.util.StringUtils;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * REST controller for company-scoped Course CRUD, curriculum, batch, and instructor-scoped operations.
@@ -37,12 +40,16 @@ import java.util.UUID;
 public class CourseController {
 
     private final CourseService courseService;
+    private final SubscriptionClient subscriptionClient;
+    private final CourseEventPublisher courseEventPublisher;
+    private final MediaUrlSigner mediaUrlSigner;
 
     @PostMapping
     @PreAuthorize("hasRole('TEACHER')")
     public ResponseEntity<CourseDto> create(
             Authentication authentication,
             @Valid @RequestBody CreateCourseRequest request) {
+        subscriptionClient.requireCompanyCourseProductActive();
         Long companyId = UserContext.requireCompanyId(authentication);
         String userId = UserContext.extractUserId(authentication);
         CourseDto created = courseService.create(companyId, userId, request);
@@ -122,6 +129,7 @@ public class CourseController {
         String userId = UserContext.extractUserId(authentication);
         boolean canManageAll = UserContext.isAdminOrAssociate(authentication);
         courseService.delete(companyId, courseId, userId, canManageAll);
+        courseEventPublisher.publishCourseDeleted(companyId, courseId);
     }
 
     @GetMapping("/{courseId}/lessons/{lessonId}/content")
@@ -134,11 +142,18 @@ public class CourseController {
 
         CourseDto course = courseService.findById(companyId, courseId, isStaff);
         LessonDto lesson = findLesson(course, lessonId);
+        if (!isStaff && !lesson.preview()) {
+            subscriptionClient.requireStudentCourseAccess(courseId, course.subscriptionPackage());
+        }
 
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(15);
-        String accessUrl = lesson.videoUrl() != null && !lesson.videoUrl().isBlank()
-                ? lesson.videoUrl()
-                : "/media/" + companyId + "/" + courseId + "/" + lessonId + "?token=" + UUID.randomUUID();
+        String rawUrl = lesson.videoUrl();
+        String accessUrl;
+        if (StringUtils.hasText(rawUrl)) {
+            accessUrl = rawUrl.startsWith("/media/") ? mediaUrlSigner.sign(rawUrl) : rawUrl;
+        } else {
+            accessUrl = mediaUrlSigner.sign("/media/" + companyId + "/" + courseId + "/" + lessonId);
+        }
 
         return ResponseEntity.ok(new LessonContentDto(
                 courseId, lessonId, lesson.title(), lesson.type(), lesson.preview(),

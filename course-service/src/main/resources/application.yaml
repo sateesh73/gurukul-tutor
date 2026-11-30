@@ -7,6 +7,17 @@ spring:
       max-request-size: 500MB
   mongodb:
     uri: mongodb://${MONGO_USER:courseuser}:${MONGO_PASS:coursepass}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DB:coursedb}?authSource=${MONGO_AUTH_DB:coursedb}
+  data:
+    mongodb:
+      auto-index-creation: true
+  rabbitmq:
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
   security:
     oauth2:
       client:
@@ -40,13 +51,17 @@ server:
 app:
   media:
     upload-dir: ${MEDIA_UPLOAD_DIR:./uploads/courses}
+    signing-secret: ${MEDIA_SIGNING_SECRET:gurukul-dev-media-signing-secret-change-me}
+  subscription:
+    base-url: ${SUBSCRIPTION_SERVICE_URL:http://localhost:8042}
+    enforcement-enabled: ${SUBSCRIPTION_ENFORCEMENT_ENABLED:true}
 
 management:
   endpoints:
     web:
       base-path: "/actuator"
       exposure:
-        include: "health,info,metrics,env"
+        include: "health,info,metrics"
   endpoint:
     health:
       show-details: always

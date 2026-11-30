@@ -1,6 +1,14 @@
 spring:
   application:
     name: quiz-service
+  data:
+    mongodb:
+      auto-index-creation: true
+  rabbitmq:
+    dynamic: false
+    listener:
+      simple:
+        auto-startup: false
   security:
     oauth2:
       resourceserver:
@@ -11,12 +19,21 @@ spring:
 server:
   port: 8043
 
+app:
+  course:
+    validation-enabled: false
+  subscription:
+    enforcement-enabled: false
+
 management:
+  health:
+    rabbit:
+      enabled: false
   endpoints:
     web:
       base-path: "/actuator"
       exposure:
-        include: "health,info,metrics,env"
+        include: "health,info,metrics"
   endpoint:
     health:
       show-details: always

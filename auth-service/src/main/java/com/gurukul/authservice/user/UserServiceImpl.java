@@ -2,15 +2,19 @@ package com.gurukul.authservice.user;
 
 import com.gurukul.authservice.company.CompanyService;
 import com.gurukul.authservice.dto.CreateUserRequest;
+import com.gurukul.authservice.dto.UpdateUserRequest;
 import com.gurukul.authservice.dto.UserDto;
 import com.gurukul.authservice.exception.DuplicateResourceException;
 import com.gurukul.authservice.exception.ResourceNotFoundException;
+import com.gurukul.authservice.keycloak.KeycloakProvisioningService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 
@@ -22,30 +26,27 @@ class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final CompanyService companyService;
     private final PasswordEncoder passwordEncoder;
+    private final KeycloakProvisioningService keycloakProvisioningService;
 
     // Default company code for Gurukul (ID: 1)
     private static final Long GURUKUL_COMPANY_ID = 1L;
 
     @Override
     public UserDto create(CreateUserRequest request) {
-        // Company is mandatory - throw exception if not provided
         if (request.companyId() == null) {
             throw new ResourceNotFoundException("Company selection is mandatory. Please provide a valid company ID.");
         }
 
-        // Company must exist (no auto-creation of TEMP company anymore)
         if (!companyService.existsById(request.companyId())) {
             throw new ResourceNotFoundException("Company not found with id: " + request.companyId() +
                 ". Company must exist before creating users.");
         }
 
-        // Check if username already exists
-        if (userRepository.existsByUsername(request.username())) {
+        if (userRepository.findByUsernameIgnoreCase(request.username()).isPresent()) {
             throw new DuplicateResourceException("Username already exists: " + request.username());
         }
 
-        // Check if email already exists
-        if (userRepository.existsByEmail(request.email())) {
+        if (userRepository.findByEmailIgnoreCase(request.email()).isPresent()) {
             throw new DuplicateResourceException("Email already exists: " + request.email());
         }
 
@@ -61,7 +62,16 @@ class UserServiceImpl implements UserService {
                 .enabled(true)
                 .build();
 
-        return toDto(userRepository.save(user));
+        User saved = userRepository.saveAndFlush(user);
+        keycloakProvisioningService.createUser(
+                saved.getUsername(),
+                saved.getEmail(),
+                request.password(),
+                saved.getCompanyId(),
+                saved.getAccess()
+        );
+        registerCreateRollbackCleanup(saved.getUsername());
+        return toDto(saved);
     }
 
     @Override
@@ -92,6 +102,25 @@ class UserServiceImpl implements UserService {
     }
 
     @Override
+    public UserDto findByUsernameIgnoreCase(String username) {
+        User user = userRepository.findByUsernameIgnoreCase(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with username: " + username));
+        return toDto(user);
+    }
+
+    @Override
+    public UserDto findByEmail(String email) {
+        return findByEmailIgnoreCase(email);
+    }
+
+    @Override
+    public UserDto findByEmailIgnoreCase(String email) {
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
+        return toDto(user);
+    }
+
+    @Override
     public List<UserDto> findByCompanyId(Long companyId) {
         return userRepository.findByCompanyId(companyId).stream()
                 .map(this::toDto)
@@ -105,11 +134,22 @@ class UserServiceImpl implements UserService {
     }
 
     @Override
-    public UserDto update(Long userId, CreateUserRequest request) {
+    public UserDto update(Long userId, UpdateUserRequest request) {
+        if (request.username() != null && request.username().isBlank()) {
+            throw new IllegalArgumentException("Username cannot be blank");
+        }
+        if (request.email() != null && request.email().isBlank()) {
+            throw new IllegalArgumentException("Email cannot be blank");
+        }
+
         User existing = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
 
-        // Company must exist if provided and different from current
+        String previousUsername = existing.getUsername();
+        String previousEmail = existing.getEmail();
+        Long previousCompanyId = existing.getCompanyId();
+        Access previousAccess = existing.getAccess();
+
         if (request.companyId() != null && !request.companyId().equals(existing.getCompanyId())) {
             if (!companyService.existsById(request.companyId())) {
                 throw new ResourceNotFoundException("Company not found with id: " + request.companyId());
@@ -117,41 +157,72 @@ class UserServiceImpl implements UserService {
             existing.setCompanyId(request.companyId());
         }
 
-        // Check duplicate username if changed
-        if (request.username() != null && !request.username().equals(existing.getUsername())) {
-            if (userRepository.existsByUsername(request.username())) {
+        if (request.username() != null && !request.username().equalsIgnoreCase(existing.getUsername())) {
+            if (userRepository.findByUsernameIgnoreCase(request.username()).isPresent()) {
                 throw new DuplicateResourceException("Username already exists: " + request.username());
             }
             existing.setUsername(request.username());
+        } else if (request.username() != null && !request.username().equals(existing.getUsername())) {
+            existing.setUsername(request.username());
         }
 
-        // Check duplicate email if changed
-        if (request.email() != null && !request.email().equals(existing.getEmail())) {
-            if (userRepository.existsByEmail(request.email())) {
+        if (request.email() != null && !request.email().equalsIgnoreCase(existing.getEmail())) {
+            if (userRepository.findByEmailIgnoreCase(request.email()).isPresent()) {
                 throw new DuplicateResourceException("Email already exists: " + request.email());
             }
             existing.setEmail(request.email());
+        } else if (request.email() != null && !request.email().equals(existing.getEmail())) {
+            existing.setEmail(request.email());
         }
 
-        // Update password if provided
         if (request.password() != null && !request.password().isBlank()) {
+            if (request.password().length() < 6) {
+                throw new IllegalArgumentException("Password must be at least 6 characters");
+            }
             existing.setPassword(encodePasswordIfNeeded(request.password()));
         }
 
-        // Update role/access if provided
         if (request.role() != null && !request.role().isBlank()) {
             existing.setAccess(Access.fromString(request.role()));
         }
 
-        return toDto(userRepository.save(existing));
+        User saved = userRepository.saveAndFlush(existing);
+        keycloakProvisioningService.updateUser(
+                previousUsername,
+                saved.getUsername(),
+                saved.getEmail(),
+                request.password(),
+                saved.getCompanyId(),
+                saved.getAccess()
+        );
+        registerUpdateRollbackCleanup(
+                saved.getUsername(),
+                previousUsername,
+                previousEmail,
+                previousCompanyId,
+                previousAccess
+        );
+        return toDto(saved);
+    }
+
+    @Override
+    public UserDto update(Long userId, CreateUserRequest request) {
+        return update(userId, new UpdateUserRequest(
+                request.username(),
+                request.email(),
+                request.password(),
+                request.companyId(),
+                request.role()
+        ));
     }
 
     @Override
     public void delete(Long userId) {
-        if (!userRepository.existsById(userId)) {
-            throw new ResourceNotFoundException("User not found with id: " + userId);
-        }
-        userRepository.deleteById(userId);
+        User existing = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+        userRepository.delete(existing);
+        userRepository.flush();
+        keycloakProvisioningService.deleteUser(existing.getUsername());
     }
 
     @Override
@@ -178,31 +249,63 @@ class UserServiceImpl implements UserService {
         return saved.getUserId();
     }
 
-    /**
-     * Check if a user can create another user in the specified company.
-     * Only ADMIN or ASSOCIATE can create users under their own company.
-     * Gurukul ADMIN has access to create users in any company.
-     */
     public boolean canCreateUserInCompany(Long creatorUserId, Long targetCompanyId) {
         User creator = userRepository.findById(creatorUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Creator user not found"));
 
-        // Gurukul admin (companyId = 1) can create users in any company
         if (GURUKUL_COMPANY_ID.equals(creator.getCompanyId()) &&
             creator.getAccess() == Access.ADMIN) {
             return true;
         }
 
-        // ADMIN or ASSOCIATE can only create users in their own company
         return (creator.getAccess() == Access.ADMIN || creator.getAccess() == Access.ASSOCIATE) &&
                creator.getCompanyId().equals(targetCompanyId);
+    }
+
+    private void registerCreateRollbackCleanup(String username) {
+        if (!keycloakProvisioningService.isSyncActive() || !TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    keycloakProvisioningService.deleteUserBestEffort(username);
+                }
+            }
+        });
+    }
+
+    private void registerUpdateRollbackCleanup(
+            String updatedUsername,
+            String previousUsername,
+            String previousEmail,
+            Long previousCompanyId,
+            Access previousAccess) {
+        if (!keycloakProvisioningService.isSyncActive() || !TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    keycloakProvisioningService.updateUserBestEffort(
+                            updatedUsername,
+                            previousUsername,
+                            previousEmail,
+                            null,
+                            previousCompanyId,
+                            previousAccess
+                    );
+                }
+            }
+        });
     }
 
     private String encodePasswordIfNeeded(String raw) {
         if (raw == null || raw.isBlank()) {
             return "";
         }
-        // If it's already a bcrypt hash, avoid re-encoding
         if (raw.startsWith("$2a$") || raw.startsWith("$2b$") || raw.startsWith("$2y$")) {
             return raw;
         }

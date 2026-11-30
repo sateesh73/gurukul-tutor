@@ -145,4 +145,24 @@ class SubscriptionServiceTest {
 
         assertThat(subscriptionService.isCompanyProductActive(COMPANY_2, "COURSE")).isFalse();
     }
+
+    @Test
+    @DisplayName("cancelAllByCompany should cancel both active CompanySubscriptions and active StudentSubscriptions")
+    void shouldCancelBothCompanyAndStudentSubscriptionsForCompany() {
+        subscriptionService.enrollCompanyProduct(COMPANY_2, "admin-2", new EnrollCompanyProductRequest("COURSE", 30));
+        subscriptionService.subscribeStudentPackage("student-1", COMPANY_2,
+                new StudentSubscribePackageRequest("COURSE", SubscriptionPackage.GOLD, 30));
+        subscriptionService.subscribeStudentPackage("student-2", COMPANY_2,
+                new StudentSubscribePackageRequest("COURSE", SubscriptionPackage.SILVER, 30));
+
+        int cancelled = subscriptionService.cancelAllByCompany(COMPANY_2);
+
+        assertThat(cancelled).isEqualTo(3);
+        assertThat(subscriptionService.getCompanySubscriptions(COMPANY_2))
+                .allMatch(s -> s.status() == SubscriptionStatus.CANCELLED);
+        assertThat(subscriptionService.getStudentSubscriptions("student-1", COMPANY_2))
+                .allMatch(s -> s.status() == SubscriptionStatus.CANCELLED);
+        assertThat(subscriptionService.getStudentSubscriptions("student-2", COMPANY_2))
+                .allMatch(s -> s.status() == SubscriptionStatus.CANCELLED);
+    }
 }

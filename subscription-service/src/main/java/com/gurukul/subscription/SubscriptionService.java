@@ -16,6 +16,7 @@ public interface SubscriptionService {
     CompanySubscriptionDto cancelCompanyProduct(Long companyId, String productCode);
     List<CompanySubscriptionDto> getCompanySubscriptions(Long companyId);
     boolean isCompanyProductActive(Long companyId, String productCode);
+    int cancelAllByCompany(Long companyId);
 
     // Student-level (B2C) subscriptions under a company's acquired product
     StudentSubscriptionDto subscribeStudentPackage(String userId, Long companyId, StudentSubscribePackageRequest request);

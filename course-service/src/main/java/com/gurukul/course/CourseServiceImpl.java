@@ -202,6 +202,20 @@ class CourseServiceImpl implements CourseService {
         courseRepository.delete(course);
     }
 
+    @Override
+    public int archiveAllByCompany(Long companyId) {
+        List<Course> courses = courseRepository.findByCompanyId(companyId);
+        int archived = 0;
+        for (Course course : courses) {
+            if (course.getStatus() != CourseStatus.ARCHIVED) {
+                course.setStatus(CourseStatus.ARCHIVED);
+                courseRepository.save(course);
+                archived++;
+            }
+        }
+        return archived;
+    }
+
     // --- Lesson CRUD & Media Upload ---
 
     @Override
@@ -383,8 +397,8 @@ class CourseServiceImpl implements CourseService {
             return;
         }
         Set<String> instructors = course.getInstructorIds();
-        if (instructors != null && !instructors.isEmpty()
-                && (callerUserId == null || !instructors.contains(callerUserId))) {
+        if (instructors == null || instructors.isEmpty()
+                || callerUserId == null || !instructors.contains(callerUserId)) {
             throw new AccessDeniedException("Access denied: you are not an assigned instructor for this course.");
         }
     }

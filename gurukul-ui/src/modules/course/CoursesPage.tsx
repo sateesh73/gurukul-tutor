@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { ApiError } from '../../shared/api/apiClient'
 import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { Card } from '../../shared/components/Card'
 import { Input, Select } from '../../shared/components/Input'
 import { useAuth } from '../auth/AuthContext'
+import { quizApi } from '../quiz/quizApi'
+import type { QuizSummaryDto } from '../quiz/types'
 import type { SubscriptionPackage } from '../subscription/types'
 import { courseApi } from './courseApi'
 import type {
@@ -22,6 +25,7 @@ export function CoursesPage() {
   const [courses, setCourses] = useState<CourseDto[]>([])
   const [progressMap, setProgressMap] = useState<Record<string, EnrollmentProgressDto>>({})
   const [selectedCourse, setSelectedCourse] = useState<CourseDto | null>(null)
+  const [courseQuizzes, setCourseQuizzes] = useState<QuizSummaryDto[]>([])
   const [activeLessonContent, setActiveLessonContent] = useState<LessonContentDto | null>(null)
 
   const [loading, setLoading] = useState(true)
@@ -74,6 +78,25 @@ export function CoursesPage() {
     void loadCourses()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    if (!selectedCourse?.courseId) {
+      setCourseQuizzes([])
+      return
+    }
+    let cancelled = false
+    quizApi
+      .getQuizzes(selectedCourse.courseId)
+      .then((list) => {
+        if (!cancelled) setCourseQuizzes(list)
+      })
+      .catch(() => {
+        if (!cancelled) setCourseQuizzes([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [selectedCourse?.courseId])
 
   const handleCreateCourse = async (e: FormEvent) => {
     e.preventDefault()
@@ -390,7 +413,7 @@ export function CoursesPage() {
         )}
       </div>
 
-      {/* Selected Course Curriculum & Lesson Player */}
+      {/* Selected Course Curriculum, Video Player & Course Quizzes */}
       {selectedCourse && (
         <div className="grid gap-6 lg:grid-cols-3">
           <Card className="lg:col-span-2 space-y-5">
@@ -398,7 +421,7 @@ export function CoursesPage() {
               <div>
                 <h2 className="font-display text-xl font-bold text-ink">{selectedCourse.name}</h2>
                 <p className="text-xs text-ink-muted">
-                  Curriculum modules and lessons
+                  Curriculum modules, lessons, and course quizzes
                 </p>
               </div>
               {progressMap[selectedCourse.courseId]?.certificateId && (
@@ -474,13 +497,21 @@ export function CoursesPage() {
             ))}
 
             {activeLessonContent && (
-              <div className="rounded-xl border border-brand/40 bg-surface-low p-4 space-y-2">
+              <div className="rounded-xl border border-brand/40 bg-surface-low p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="font-display text-base font-semibold text-ink">
                     {activeLessonContent.title}
                   </h4>
                   <Badge tone="brand">{activeLessonContent.type}</Badge>
                 </div>
+                {activeLessonContent.type === 'VIDEO' && activeLessonContent.accessUrl && (
+                  <video
+                    controls
+                    src={activeLessonContent.accessUrl}
+                    preload="metadata"
+                    className="w-full rounded-lg bg-black max-h-[420px]"
+                  />
+                )}
                 {activeLessonContent.textContent && (
                   <p className="text-sm text-ink whitespace-pre-wrap">
                     {activeLessonContent.textContent}
@@ -493,6 +524,57 @@ export function CoursesPage() {
                 )}
               </div>
             )}
+
+            {/* Course Quizzes Section */}
+            <div className="rounded-xl border border-outline-variant/60 bg-surface-low p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-sm font-semibold text-ink">Course Quizzes</h3>
+                  <p className="text-xs text-ink-muted">
+                    Assessments linked to this course.
+                  </p>
+                </div>
+                <Link
+                  to={`/quizzes?courseId=${encodeURIComponent(selectedCourse.courseId)}`}
+                  className="text-xs font-semibold text-brand hover:underline"
+                >
+                  Open Course Quizzes →
+                </Link>
+              </div>
+              {courseQuizzes.length > 0 ? (
+                <div className="space-y-2">
+                  {courseQuizzes.map((q) => {
+                    const passed = progressMap[selectedCourse.courseId]?.passedQuizIds?.includes(
+                      q.quizId,
+                    )
+                    return (
+                      <div
+                        key={q.quizId}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-lowest px-3.5 py-2.5 border border-outline-variant/40"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-sm font-medium text-ink">{q.title}</span>
+                          <span className="font-mono text-[11px] text-ink-muted">
+                            {q.questionCount} MCQs · {q.durationMinutes}m
+                          </span>
+                          {passed && <Badge tone="success">Passed</Badge>}
+                        </div>
+                        <Link
+                          to={`/quizzes?courseId=${encodeURIComponent(selectedCourse.courseId)}`}
+                          className="rounded-lg border border-outline-variant px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-low"
+                        >
+                          Take Quiz
+                        </Link>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-ink-muted">
+                  No quizzes linked to this course yet.
+                </p>
+              )}
+            </div>
           </Card>
 
           {isStaff && selectedCourse.modules?.length > 0 && (

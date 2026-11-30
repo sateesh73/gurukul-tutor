@@ -60,17 +60,22 @@ export function CompanyAdminDashboardPage() {
     setError(null)
     setSaving(true)
     try {
-      const payload = {
-        username: username.trim(),
-        email: email.trim(),
-        password,
-        companyId,
-        access,
-      }
       if (editingUserId !== null) {
-        await authApi.updateUser(editingUserId, payload)
+        await authApi.updateUser(editingUserId, {
+          username: username.trim(),
+          email: email.trim(),
+          ...(password.trim() ? { password } : {}),
+          companyId,
+          access,
+        })
       } else {
-        await authApi.createUser(payload)
+        await authApi.createUser({
+          username: username.trim(),
+          email: email.trim(),
+          password,
+          companyId,
+          access,
+        })
       }
       resetForm()
       await loadData()
@@ -246,12 +251,12 @@ export function CompanyAdminDashboardPage() {
               required
             />
             <Input
-              label={editingUserId !== null ? 'New Password' : 'Temporary Password'}
+              label={editingUserId !== null ? 'New Password (optional)' : 'Temporary Password'}
               type="password"
-              placeholder="••••••••"
+              placeholder={editingUserId !== null ? 'Leave blank to keep current password' : '••••••••'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              required
+              required={editingUserId === null}
             />
             <Select
               label="Access Role"
