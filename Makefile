@@ -23,8 +23,14 @@ help: ## Show this help message
 	@echo "GLOBAL COMMANDS (Affects all services and/or infrastructure):"
 	@awk 'BEGIN {FS = ":.*?## "} !/MAKEFILE_LIST/ && index($$2, "[GLOBAL]") {printf "  \033[36m%-25s\033[0m %s\n", $$1, substr($$2, 10)}' $(MAKEFILE_LIST) | sort
 	@echo ""
-	@echo "INFRASTRUCTURE COMMANDS (PostgreSQL, MongoDB & Keycloak):"
+	@echo "INFRASTRUCTURE COMMANDS (PostgreSQL, MongoDB, Keycloak & RabbitMQ):"
 	@awk 'BEGIN {FS = ":.*?## "} !/MAKEFILE_LIST/ && index($$2, "[INFRA]") {printf "  \033[36m%-25s\033[0m %s\n", $$1, substr($$2, 9)}' $(MAKEFILE_LIST) | sort
+	@echo ""
+	@echo "BACKEND COMMANDS (All Java Microservices: $(SERVICES)):"
+	@awk 'BEGIN {FS = ":.*?## "} !/MAKEFILE_LIST/ && index($$2, "[BACKEND]") {printf "  \033[36m%-25s\033[0m %s\n", $$1, substr($$2, 11)}' $(MAKEFILE_LIST) | sort
+	@echo ""
+	@echo "FRONTEND UI COMMANDS (gurukul-ui):"
+	@awk 'BEGIN {FS = ":.*?## "} !/MAKEFILE_LIST/ && index($$2, "[UI]") {printf "  \033[36m%-25s\033[0m %s\n", $$1, substr($$2, 6)}' $(MAKEFILE_LIST) | sort
 	@echo ""
 	@echo "MICROSERVICE COMMANDS (Per-service lifecycle: <service>-<action>):"
 	@printf "  \033[36m%-25s\033[0m %s\n" "<service>-up" "Build and start service container in Docker"
@@ -203,25 +209,65 @@ endef
 $(foreach svc,$(SERVICES),$(eval $(call SERVICE_RULES,$(svc))))
 
 # ---------------------------------------------------------------------
+# Backend Microservices Commands (All Java Services)
+# ---------------------------------------------------------------------
+backend-build: ## [BACKEND] Build jars and Docker images for all backend services
+	@for svc in $(SERVICES); do \
+		echo "=== Building $$svc ==="; \
+		(cd $$svc && ./mvnw clean package -DskipTests) || exit 1; \
+	done
+	docker compose -f apps/docker-compose.yml build $(SERVICES)
+
+backend-test: ## [BACKEND] Run unit & integration tests for all backend services
+	@for svc in $(SERVICES); do \
+		echo "=== Running tests for $$svc ==="; \
+		(cd $$svc && ./mvnw test) || exit 1; \
+	done
+
+backend-up: ## [BACKEND] Start all backend microservice containers in Docker
+	docker compose -f apps/docker-compose.yml up -d --build $(SERVICES)
+
+backend-down: ## [BACKEND] Stop and remove all backend microservice containers
+	docker compose -f apps/docker-compose.yml stop $(SERVICES) && docker compose -f apps/docker-compose.yml rm -f $(SERVICES)
+
+backend-restart: backend-down backend-up ## [BACKEND] Clean restart of all backend microservice containers
+
+backend-logs: ## [BACKEND] Stream live logs for all backend microservice containers
+	docker compose -f apps/docker-compose.yml logs -f $(SERVICES)
+
+backend-ps: ## [BACKEND] View status of backend microservice containers
+	docker compose -f apps/docker-compose.yml ps $(SERVICES)
+
+backend: backend-up ## [BACKEND] Shortcut for backend-up (start all backend services)
+
+# ---------------------------------------------------------------------
 # Frontend UI Commands (gurukul-ui)
 # ---------------------------------------------------------------------
-ui-build: ## [GLOBAL] Build gurukul-ui production bundle and Docker image
+ui-build: ## [UI] Build gurukul-ui production bundle and Docker image
 	cd gurukul-ui && npm run lint && npm run build
 	docker compose -f apps/docker-compose.yml build gurukul-ui
 
-ui-up: infra-up ## [GLOBAL] Start gurukul-ui container in Docker
+ui-test: ## [UI] Run gurukul-ui lint and unit tests
+	cd gurukul-ui && npm run lint && npm test -- --run
+
+ui-up: ## [UI] Start gurukul-ui container in Docker
 	docker compose -f apps/docker-compose.yml up -d --build gurukul-ui
 
-ui-down: ## [GLOBAL] Stop and remove gurukul-ui container
+ui-down: ## [UI] Stop and remove gurukul-ui container
 	docker compose -f apps/docker-compose.yml stop gurukul-ui && docker compose -f apps/docker-compose.yml rm -f gurukul-ui
 
-ui-restart: ui-down ui-up ## [GLOBAL] Restart gurukul-ui container
+ui-restart: ui-down ui-up ## [UI] Restart gurukul-ui container
 
-ui-logs: ## [GLOBAL] Stream live logs for gurukul-ui container
+ui-logs: ## [UI] Stream live logs for gurukul-ui container
 	docker compose -f apps/docker-compose.yml logs -f gurukul-ui
 
-ui-dev: ## [TOOL] Run gurukul-ui Vite dev server locally
+ui-ps: ## [UI] View status of gurukul-ui container
+	docker compose -f apps/docker-compose.yml ps gurukul-ui
+
+ui-dev: ## [UI] Run gurukul-ui Vite dev server locally
 	cd gurukul-ui && npm run dev
+
+ui: ui-up ## [UI] Shortcut for ui-up (start gurukul-ui)
 
 gurukul-ui: ui-up
 
@@ -285,8 +331,9 @@ git-status: ## [TOOL] Display git working tree status
 # ---------------------------------------------------------------------
 .PHONY: help up down restart build test clean ps health smoke-test \
         infra infra-up infra-down infra-restart infra-logs infra-ps \
+        backend backend-up backend-down backend-restart backend-build backend-test backend-logs backend-ps \
         apps-up apps-down apps-logs \
-        ui-build ui-up ui-down ui-restart ui-logs ui-dev gurukul-ui \
+        ui ui-build ui-test ui-up ui-down ui-restart ui-logs ui-ps ui-dev gurukul-ui \
         keycloak-token-client keycloak-token-user keycloak-init-user git-status \
         $(SERVICES) \
         $(foreach svc,$(SERVICES),$(svc)-up $(svc)-down $(svc)-build $(svc)-test $(svc)-clean $(svc)-run $(svc)-logs $(svc)-restart)

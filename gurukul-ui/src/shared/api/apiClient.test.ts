@@ -5,9 +5,13 @@ import {
   ApiError,
   apiClient,
   clearStoredAuth,
+  getActiveAccess,
+  getActiveCompanyId,
   getStoredRefreshToken,
   getStoredToken,
   registerTokenRefresher,
+  setActiveAccess,
+  setActiveCompanyId,
   setStoredRefreshToken,
   setStoredToken,
 } from './apiClient'
@@ -209,5 +213,38 @@ describe('apiClient', () => {
     expect(getStoredToken()).toBeNull()
     expect(getStoredRefreshToken()).toBeNull()
     window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired)
+  })
+
+  it('attaches X-Company-Context and X-Access-Context headers unless skipCompanyContext is true', async () => {
+    setStoredToken('jwt-123')
+    setActiveCompanyId(2)
+    setActiveAccess('TEACHER')
+    expect(getActiveCompanyId()).toBe(2)
+    expect(getActiveAccess()).toBe('TEACHER')
+
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+
+    await apiClient.get('/api/v1/users')
+    const headers1 = fetchMock.mock.calls[0][1]?.headers as Headers
+    expect(headers1.get('X-Company-Context')).toBe('2')
+    expect(headers1.get('X-Access-Context')).toBe('TEACHER')
+
+    await apiClient.get('/api/v1/companies', { skipCompanyContext: true })
+    const headers2 = fetchMock.mock.calls[1][1]?.headers as Headers
+    expect(headers2.get('X-Company-Context')).toBeNull()
+    expect(headers2.get('X-Access-Context')).toBeNull()
   })
 })

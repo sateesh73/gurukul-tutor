@@ -13,61 +13,42 @@ import java.util.Objects;
 /**
  * Multi-tenant authorization and security service.
  * Handles company boundary isolation, Gurukul Admin superadmin rules,
- * and company-level user administration permissions.
+ * context-switched support access, and top-to-bottom company-level RBAC.
  */
 @Slf4j
 @Service("tenantSecurity")
 @RequiredArgsConstructor
 public class TenantSecurityService {
 
-    public static final Long GURUKUL_COMPANY_ID = 1L;
+    public static final Long GURUKUL_COMPANY_ID = ContextSwitchService.GURUKUL_COMPANY_ID;
     public static final String GURUKUL_COMPANY_CODE = "GURUKUL";
 
     private final UserService userService;
+    private final ContextSwitchService contextSwitchService;
 
-    /**
-     * Resolve the current authenticated user's company ID.
-     * 1. First inspects UserContext (principal or JWT claims).
-     * 2. If missing from claims, resolves by case-insensitive username from database.
-     */
     public Long getCurrentCompanyId() {
-        if (!UserContext.isAuthenticated()) {
-            return null;
-        }
-        Long fromClaim = UserContext.getCurrentCompanyId();
-        if (fromClaim != null) {
-            return fromClaim;
-        }
+        return contextSwitchService.resolveEffectiveCompanyId();
+    }
 
-        String username = UserContext.getCurrentUsername();
-        if (username != null && !username.isBlank()) {
-            try {
-                UserDto user = userService.findByUsernameIgnoreCase(username);
-                return user.companyId();
-            } catch (ResourceNotFoundException e) {
-                log.debug("Current user '{}' not found in database to resolve companyId", username);
-            }
-        }
-        return null;
+    public boolean isContextSwitched() {
+        return contextSwitchService.isContextSwitched();
     }
 
     /**
-     * Check if the current caller is a Gurukul Admin (superadmin).
-     * Gurukul Admins have global cross-tenant privileges across all companies.
+     * Effective Gurukul Admin check: true when caller is a home Gurukul Admin AND has not downgraded
+     * their effective access level below ADMIN via X-Access-Context.
      */
     public boolean isGurukulAdmin() {
-        if (!UserContext.isAuthenticated()) {
-            return false;
-        }
-
-        return UserContext.hasRole("GURUKUL_ADMIN")
-                || UserContext.hasRole("ROLE_GURUKUL_ADMIN")
-                || (UserContext.isAdmin() && GURUKUL_COMPANY_ID.equals(getCurrentCompanyId()));
+        return contextSwitchService.isHomeGurukulAdmin()
+                && contextSwitchService.resolveEffectiveAccess() == Access.ADMIN;
     }
 
-    /**
-     * Check if the user is an admin of the specified company (or Gurukul admin).
-     */
+    public boolean isGurukulAssociate() {
+        return contextSwitchService.isHomeGurukulAssociate()
+                || (contextSwitchService.isHomeGurukulAdmin()
+                && contextSwitchService.resolveEffectiveAccess() == Access.ASSOCIATE);
+    }
+
     public boolean isCompanyAdmin(Long companyId) {
         if (isGurukulAdmin()) {
             return true;
@@ -75,13 +56,9 @@ public class TenantSecurityService {
         if (!UserContext.isAuthenticated() || companyId == null) {
             return false;
         }
-        return UserContext.isAdmin() && Objects.equals(getCurrentCompanyId(), companyId);
+        return effectiveAccess() == Access.ADMIN && Objects.equals(getCurrentCompanyId(), companyId);
     }
 
-    /**
-     * Check if the caller can list/read users belonging to the specified company.
-     * Restricted to Gurukul Admin, or ADMIN / ASSOCIATE of the target company.
-     */
     public boolean canReadUsersInCompany(Long companyId) {
         if (isGurukulAdmin()) {
             return true;
@@ -89,25 +66,17 @@ public class TenantSecurityService {
         if (!UserContext.isAuthenticated() || companyId == null) {
             return false;
         }
-        if (!UserContext.isAdmin() && !UserContext.isAssociate()) {
+        Access access = effectiveAccess();
+        if (access != Access.ADMIN && access != Access.ASSOCIATE) {
             return false;
         }
         return Objects.equals(getCurrentCompanyId(), companyId);
     }
 
-    /**
-     * Check if user has permission to create users under targetCompanyId.
-     */
     public boolean canCreateUserInCompany(Long targetCompanyId) {
         return canCreateUserInCompany(targetCompanyId, null);
     }
 
-    /**
-     * Check if user has permission to create users with requestedRole under targetCompanyId.
-     * Gurukul admin can create users in any company.
-     * Company ADMIN can create users of any role in their own company.
-     * Company ASSOCIATE can create non-ADMIN users in their own company.
-     */
     public boolean canCreateUserInCompany(Long targetCompanyId, String requestedRole) {
         if (isGurukulAdmin()) {
             return true;
@@ -115,22 +84,20 @@ public class TenantSecurityService {
         if (!UserContext.isAuthenticated() || targetCompanyId == null) {
             return false;
         }
-        Long userCompanyId = getCurrentCompanyId();
-        if (userCompanyId == null || !userCompanyId.equals(targetCompanyId)) {
+        Long effectiveCompanyId = getCurrentCompanyId();
+        if (effectiveCompanyId == null || !effectiveCompanyId.equals(targetCompanyId)) {
             return false;
         }
-        if (UserContext.isAdmin()) {
+        Access access = effectiveAccess();
+        if (access == Access.ADMIN) {
             return true;
         }
-        if (UserContext.isAssociate()) {
+        if (access == Access.ASSOCIATE) {
             return !isAdminRole(requestedRole);
         }
         return false;
     }
 
-    /**
-     * Check if caller has read access to company metadata for companyId.
-     */
     public boolean canAccessCompany(Long companyId) {
         if (isGurukulAdmin()) {
             return true;
@@ -141,10 +108,6 @@ public class TenantSecurityService {
         return Objects.equals(getCurrentCompanyId(), companyId);
     }
 
-    /**
-     * Check if caller has read access to a specific target user.
-     * Allowed only for GURUKUL_ADMIN, own-company ADMIN/ASSOCIATE, or self.
-     */
     public boolean canAccessUser(Long targetUserId) {
         if (!UserContext.isAuthenticated() || targetUserId == null) {
             return false;
@@ -152,7 +115,8 @@ public class TenantSecurityService {
         if (isGurukulAdmin()) {
             return true;
         }
-        boolean isAdminOrAssociate = UserContext.isAdmin() || UserContext.isAssociate();
+        Access access = effectiveAccess();
+        boolean isAdminOrAssociate = access == Access.ADMIN || access == Access.ASSOCIATE;
         try {
             UserDto targetUser = userService.findById(targetUserId);
             if (isSelf(targetUser)) {
@@ -167,10 +131,6 @@ public class TenantSecurityService {
         }
     }
 
-    /**
-     * Check if caller has read access to a specific target user by username.
-     * Allowed only for GURUKUL_ADMIN, own-company ADMIN/ASSOCIATE, or self.
-     */
     public boolean canAccessUsername(String targetUsername) {
         if (!UserContext.isAuthenticated() || targetUsername == null || targetUsername.isBlank()) {
             return false;
@@ -182,7 +142,8 @@ public class TenantSecurityService {
         if (currentUsername != null && currentUsername.equalsIgnoreCase(targetUsername)) {
             return true;
         }
-        if (!UserContext.isAdmin() && !UserContext.isAssociate()) {
+        Access access = effectiveAccess();
+        if (access != Access.ADMIN && access != Access.ASSOCIATE) {
             return false;
         }
         try {
@@ -193,10 +154,6 @@ public class TenantSecurityService {
         }
     }
 
-    /**
-     * Check if caller can update or delete targetUserId (and optionally assign requestedRole).
-     * Denies ASSOCIATE from managing ADMIN users or promoting any user to ADMIN.
-     */
     public boolean canManageUser(Long targetUserId, String requestedRole) {
         if (!UserContext.isAuthenticated() || targetUserId == null) {
             return false;
@@ -204,8 +161,9 @@ public class TenantSecurityService {
         if (isGurukulAdmin()) {
             return true;
         }
-        boolean isAdmin = UserContext.isAdmin();
-        boolean isAssociate = UserContext.isAssociate();
+        Access access = effectiveAccess();
+        boolean isAdmin = access == Access.ADMIN;
+        boolean isAssociate = access == Access.ASSOCIATE;
         if (!isAdmin && !isAssociate) {
             return false;
         }
@@ -230,6 +188,10 @@ public class TenantSecurityService {
         }
     }
 
+    private Access effectiveAccess() {
+        return contextSwitchService.resolveEffectiveAccess();
+    }
+
     private boolean isSelf(UserDto targetUser) {
         Long currentUserId = UserContext.getCurrentUserId();
         if (currentUserId != null && currentUserId.equals(targetUser.userId())) {
@@ -248,9 +210,6 @@ public class TenantSecurityService {
             return false;
         }
         String normalized = requestedRole.trim().toUpperCase();
-        if (normalized.startsWith("ROLE_")) {
-            normalized = normalized.substring(5);
-        }
-        return "ADMIN".equals(normalized) || "GURUKUL_ADMIN".equals(normalized);
+        return "ADMIN".equals(normalized) || "GURUKUL_ADMIN".equals(normalized) || "ROLE_ADMIN".equals(normalized);
     }
 }

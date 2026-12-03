@@ -4,6 +4,13 @@ import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { Card } from '../../shared/components/Card'
 import { Input, Select } from '../../shared/components/Input'
+import { EnrolledServicesSection } from '../subscription/EnrolledServicesSection'
+import { subscriptionApi } from '../subscription/subscriptionApi'
+import type {
+  CompanySubscriptionDto,
+  ProductDto,
+  StudentSubscriptionDto,
+} from '../subscription/types'
 import { authApi } from './authApi'
 import { useAuth } from './AuthContext'
 import type { AccessRole, CompanyDto, UserDto } from './types'
@@ -12,6 +19,9 @@ export function CompanyAdminDashboardPage() {
   const { user } = useAuth()
   const [company, setCompany] = useState<CompanyDto | null>(null)
   const [members, setMembers] = useState<UserDto[]>([])
+  const [products, setProducts] = useState<ProductDto[]>([])
+  const [companySubs, setCompanySubs] = useState<CompanySubscriptionDto[]>([])
+  const [studentSubs, setStudentSubs] = useState<StudentSubscriptionDto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -22,19 +32,32 @@ export function CompanyAdminDashboardPage() {
   const [access, setAccess] = useState<AccessRole>('TEACHER')
   const [saving, setSaving] = useState(false)
 
+  const [editingCompanyName, setEditingCompanyName] = useState('')
+  const [editingCompany, setEditingCompany] = useState(false)
+  const [savingCompany, setSavingCompany] = useState(false)
+
   const companyId = user?.companyId
+  const canAdministerCompany = Boolean(user?.isCompanyAdmin || user?.isGurukulAdmin)
 
   const loadData = useCallback(async () => {
     if (!companyId) return
     setLoading(true)
     setError(null)
     try {
-      const [companies, companyUsers] = await Promise.all([
+      const [companies, companyUsers, prodList, myCompanySubs, myStudentSubs] = await Promise.all([
         authApi.getCompanies(),
         authApi.getUsersByCompany(companyId),
+        subscriptionApi.getProducts().catch(() => []),
+        subscriptionApi.getMyCompanySubscriptions().catch(() => []),
+        subscriptionApi.getMyStudentSubscriptions().catch(() => []),
       ])
-      setCompany(companies.find((c) => c.companyId === companyId) || companies[0] || null)
+      const found = companies.find((c) => c.companyId === companyId) || companies[0] || null
+      setCompany(found)
+      setEditingCompanyName(found?.name || '')
       setMembers(companyUsers)
+      setProducts(prodList)
+      setCompanySubs(myCompanySubs)
+      setStudentSubs(myStudentSubs)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load company dashboard')
     } finally {
@@ -113,6 +136,25 @@ export function CompanyAdminDashboardPage() {
     }
   }
 
+  const handleSaveCompany = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!company) return
+    setError(null)
+    setSavingCompany(true)
+    try {
+      const updated = await authApi.updateCompany(company.companyId, {
+        name: editingCompanyName.trim(),
+        code: company.code,
+      })
+      setCompany(updated)
+      setEditingCompany(false)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update company')
+    } finally {
+      setSavingCompany(false)
+    }
+  }
+
   const facultyCount = members.filter((m) => m.access === 'TEACHER' || m.access === 'ASSOCIATE').length
   const studentCount = members.filter((m) => m.access === 'STUDENT').length
 
@@ -130,10 +172,41 @@ export function CompanyAdminDashboardPage() {
             Manage faculty, associates, and students strictly within your institution boundary.
           </p>
         </div>
-        <Button variant="outline" onClick={loadData} disabled={loading}>
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </Button>
+        <div className="flex items-center gap-2">
+          {canAdministerCompany && company && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setEditingCompanyName(company.name)
+                setEditingCompany((prev) => !prev)
+              }}
+            >
+              {editingCompany ? 'Close Edit' : 'Edit Institution'}
+            </Button>
+          )}
+          <Button variant="outline" onClick={loadData} disabled={loading}>
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </Button>
+        </div>
       </div>
+
+      {editingCompany && company && (
+        <Card>
+          <form onSubmit={handleSaveCompany} className="flex flex-wrap items-end gap-4">
+            <Input
+              label="Institution Name"
+              value={editingCompanyName}
+              onChange={(e) => setEditingCompanyName(e.target.value)}
+              required
+              className="flex-1 min-w-[220px]"
+            />
+            <Button type="submit" disabled={savingCompany}>
+              {savingCompany ? 'Saving...' : 'Save Institution'}
+            </Button>
+          </form>
+        </Card>
+      )}
 
       {error && (
         <div className="rounded-lg bg-danger-container px-4 py-3 text-xs font-medium text-on-danger-container">
@@ -162,6 +235,16 @@ export function CompanyAdminDashboardPage() {
           </p>
         </Card>
       </div>
+
+      {/* Enrolled Services Cards */}
+      <EnrolledServicesSection
+        products={products}
+        companySubs={companySubs}
+        studentSubs={studentSubs}
+        loading={loading}
+        title="Enrolled Institution Services"
+        subtitle="Services and packages active for this institution."
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Company Members Table */}
@@ -263,8 +346,9 @@ export function CompanyAdminDashboardPage() {
               value={access}
               onChange={(e) => setAccess(e.target.value as AccessRole)}
             >
-              <option value="TEACHER">Teacher (Level 3)</option>
+              {canAdministerCompany && <option value="ADMIN">Admin (Level 1)</option>}
               <option value="ASSOCIATE">Associate (Level 2)</option>
+              <option value="TEACHER">Teacher (Level 3)</option>
               <option value="STUDENT">Student (Level 4)</option>
               <option value="TEMP">Temp (Level 5)</option>
             </Select>

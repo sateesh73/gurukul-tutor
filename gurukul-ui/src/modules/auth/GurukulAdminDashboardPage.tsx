@@ -137,9 +137,9 @@ export function GurukulAdminDashboardPage() {
           </p>
         </Card>
         <Card tone="low">
-          <p className="text-xs font-semibold text-ink-muted">Core Services</p>
-          <p className="mt-2 font-mono text-sm font-semibold text-success">
-            auth:8040 · course:8041 · sub:8042 · quiz:8043
+          <p className="text-xs font-semibold text-ink-muted">Platform Status</p>
+          <p className="mt-2 text-sm font-semibold text-success">
+            All systems operational
           </p>
         </Card>
       </div>

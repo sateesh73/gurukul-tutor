@@ -1,6 +1,8 @@
 import { apiClient } from '../../shared/api/apiClient'
 import type {
+  AccessRole,
   CompanyDto,
+  ContextSwitchResponse,
   CreateCompanyRequest,
   CreateUserRequest,
   UpdateUserRequest,
@@ -51,6 +53,18 @@ export const authApi = {
   getMe: () => apiClient.get<UserDto>('/api/v1/auth/me'),
 
   getCompanies: () => apiClient.get<CompanyDto[]>('/api/v1/companies'),
+
+  getCompaniesForSwitcher: () =>
+    apiClient.get<CompanyDto[]>('/api/v1/companies', { skipCompanyContext: true }),
+
+  switchCompanyContext: (companyId: number, targetAccess?: AccessRole) =>
+    apiClient.post<ContextSwitchResponse>('/api/v1/auth/context-switch', {
+      companyId,
+      ...(targetAccess ? { targetAccess } : {}),
+    }),
+
+  resetCompanyContext: () =>
+    apiClient.delete<ContextSwitchResponse>('/api/v1/auth/context-switch'),
 
   createCompany: (req: CreateCompanyRequest) =>
     apiClient.post<CompanyDto>('/api/v1/companies', req),

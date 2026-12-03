@@ -27,7 +27,7 @@ export function ProtectedRoute({
 
   const denied =
     (requireGurukulAdmin && !user.isGurukulAdmin) ||
-    (requireCompanyAdmin && !user.isCompanyAdmin && !user.isGurukulAdmin) ||
+    (requireCompanyAdmin && !user.isCompanyAdmin && !user.isGurukulAdmin && !user.isContextSwitched) ||
     (maxAccessLevel !== undefined && user.accessLevel > maxAccessLevel)
 
   if (denied) {

@@ -5,6 +5,7 @@ import { Button } from '../../shared/components/Button'
 import { Card } from '../../shared/components/Card'
 import { Input, Select } from '../../shared/components/Input'
 import { useAuth } from '../auth/AuthContext'
+import { EnrolledServicesSection } from './EnrolledServicesSection'
 import { subscriptionApi } from './subscriptionApi'
 import type {
   CompanySubscriptionDto,
@@ -218,41 +219,90 @@ export function SubscriptionsPage() {
         </div>
       )}
 
-      {/* Platform Products */}
+      {/* Summary KPI Strip */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card tone="low">
+          <p className="text-xs font-semibold text-ink-muted">Active Enrollments</p>
+          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-ink">
+            {companySubs.filter((s) => s.status === 'ACTIVE').length +
+              studentSubs.filter((s) => s.status === 'ACTIVE').length}
+          </p>
+        </Card>
+        <Card tone="low">
+          <p className="text-xs font-semibold text-ink-muted">Available Products</p>
+          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-ink">
+            {products.filter((p) => p.active).length}
+          </p>
+        </Card>
+        <Card tone="low">
+          <p className="text-xs font-semibold text-ink-muted">Recent Orders</p>
+          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-ink">
+            {orders.length}
+          </p>
+        </Card>
+      </div>
+
+      {/* Enrolled Services Cards */}
+      <EnrolledServicesSection
+        products={products}
+        companySubs={companySubs}
+        studentSubs={studentSubs}
+        loading={loading}
+        onCancelPackage={handleCancelStudentPackage}
+      />
+
+      {/* Platform Products Card Grid + Create/Edit Form */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className={isGurukulAdmin ? 'lg:col-span-2 overflow-hidden p-0' : 'lg:col-span-3 overflow-hidden p-0'}>
-          <div className="px-6 py-4 border-b border-outline-variant/60 flex items-center justify-between">
-            <h2 className="font-display text-lg font-semibold text-ink">Platform Products</h2>
+        <div className={isGurukulAdmin ? 'lg:col-span-2 space-y-4' : 'lg:col-span-3 space-y-4'}>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-lg font-semibold text-ink">Platform Products</h2>
+              <p className="text-xs text-ink-muted">
+                Explore modular learning services available for institutions and students.
+              </p>
+            </div>
             <span className="font-mono text-xs text-ink-muted">{products.length} products</span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-surface-low text-xs font-semibold text-ink-muted">
-                <tr>
-                  <th className="px-6 py-3">Code</th>
-                  <th className="px-6 py-3">Name</th>
-                  <th className="px-6 py-3">Monthly Price</th>
-                  <th className="px-6 py-3">Status</th>
-                  <th className="px-6 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/40">
-                {products.map((p) => (
-                  <tr key={p.productId || p.productCode} className="hover:bg-surface-low/50 transition-colors">
-                    <td className="px-6 py-3.5 font-mono text-xs font-semibold">{p.productCode}</td>
-                    <td className="px-6 py-3.5">
-                      <p className="font-medium text-ink">{p.name}</p>
-                      {p.description && <p className="text-xs text-ink-muted">{p.description}</p>}
-                    </td>
-                    <td className="px-6 py-3.5 font-mono text-xs tabular-nums">
-                      ${Number(p.monthlyPrice).toFixed(2)}/mo
-                    </td>
-                    <td className="px-6 py-3.5">
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {products.map((p) => {
+              const isCompanyEnrolled = companySubs.some(
+                (s) => s.productCode === p.productCode && s.status === 'ACTIVE',
+              )
+              return (
+                <Card
+                  key={p.productId || p.productCode}
+                  className="flex flex-col justify-between gap-4 hover:border-brand/40 transition-colors"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-container font-mono text-xs font-bold text-ink">
+                          {p.productCode.slice(0, 3)}
+                        </div>
+                        <div>
+                          <h3 className="font-display text-base font-bold text-ink">{p.name}</h3>
+                          <p className="font-mono text-[11px] text-ink-muted">{p.productCode}</p>
+                        </div>
+                      </div>
                       <Badge tone={p.active ? 'success' : 'warning'}>
                         {p.active ? 'Active' : 'Inactive'}
                       </Badge>
-                    </td>
-                    <td className="px-6 py-3.5 text-right space-x-2">
+                    </div>
+
+                    {p.description && (
+                      <p className="text-xs text-ink-muted leading-relaxed">{p.description}</p>
+                    )}
+                  </div>
+
+                  <div className="border-t border-outline-variant/40 pt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-display text-xl font-bold tabular-nums text-ink">
+                        ${Number(p.monthlyPrice).toFixed(2)}
+                      </span>
+                      <span className="text-xs text-ink-muted">/mo</span>
+                    </div>
+                    <div className="flex items-center gap-2">
                       {isGurukulAdmin && (
                         <Button
                           type="button"
@@ -266,27 +316,25 @@ export function SubscriptionsPage() {
                       {isCompanyAdmin && p.active && (
                         <Button
                           type="button"
-                          variant="outline"
-                          className="px-2.5 py-1 text-xs"
+                          variant={isCompanyEnrolled ? 'ghost' : 'outline'}
+                          className="px-3 py-1.5 text-xs"
                           onClick={() => handleEnrollCompany(p.productCode)}
                         >
-                          Enroll Company
+                          {isCompanyEnrolled ? 'Renew (+1 yr)' : 'Enroll Company'}
                         </Button>
                       )}
-                    </td>
-                  </tr>
-                ))}
-                {!loading && products.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-ink-muted">
-                      No products configured yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                    </div>
+                  </div>
+                </Card>
+              )
+            })}
+            {!loading && products.length === 0 && (
+              <Card tone="low" className="sm:col-span-2 py-8 text-center text-sm text-ink-muted">
+                No products configured yet.
+              </Card>
+            )}
           </div>
-        </Card>
+        </div>
 
         {isGurukulAdmin && (
           <Card>
@@ -425,62 +473,34 @@ export function SubscriptionsPage() {
         </div>
       </Card>
 
-      {/* Student Subscriptions & Order History */}
+      {/* Recent Orders & Subscribe Package */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2 space-y-6">
+        <Card className="lg:col-span-2 space-y-5">
           <div>
-            <h2 className="font-display text-lg font-semibold text-ink">My Student Subscriptions</h2>
+            <h2 className="font-display text-lg font-semibold text-ink">Order History</h2>
             <p className="text-xs text-ink-muted">
-              Active package tiers and individually purchased courses/items.
+              Recent subscription purchases and institutional renewals.
             </p>
           </div>
-          <div className="space-y-3">
-            {studentSubs.map((s) => (
-              <div
-                key={s.subscriptionId}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline-variant/60 bg-surface-low p-4"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-ink">{s.productCode}</span>
-                    <Badge tone={s.status === 'ACTIVE' ? 'success' : 'neutral'}>{s.activePackage}</Badge>
+          {orders.length > 0 ? (
+            <div className="divide-y divide-outline-variant/40">
+              {orders.slice(0, 8).map((o) => (
+                <div
+                  key={o.orderId}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Badge tone="neutral">{o.productCode}</Badge>
+                    <span className="font-medium text-ink">{o.subscriptionType}</span>
                   </div>
-                  <p className="mt-1 text-xs text-ink-muted">
-                    Purchased items: {s.purchasedItemIds?.length || 0}
-                  </p>
+                  <span className="font-mono font-semibold text-ink">
+                    ${Number(o.amount).toFixed(2)}
+                  </span>
                 </div>
-                {s.status === 'ACTIVE' && s.activePackage !== 'NONE' && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="px-3 py-1 text-xs text-danger"
-                    onClick={() => handleCancelStudentPackage(s.productCode)}
-                  >
-                    Cancel Package
-                  </Button>
-                )}
-              </div>
-            ))}
-            {!loading && studentSubs.length === 0 && (
-              <p className="text-sm text-ink-muted">No student subscriptions yet.</p>
-            )}
-          </div>
-
-          {orders.length > 0 && (
-            <div className="pt-2">
-              <h3 className="font-display text-sm font-semibold text-ink mb-3">Recent Orders</h3>
-              <div className="space-y-2">
-                {orders.slice(0, 5).map((o) => (
-                  <div
-                    key={o.orderId}
-                    className="flex items-center justify-between text-xs border-b border-outline-variant/40 pb-2"
-                  >
-                    <span className="font-mono">{o.productCode} · {o.subscriptionType}</span>
-                    <span className="font-mono font-semibold">${Number(o.amount).toFixed(2)}</span>
-                  </div>
-                ))}
-              </div>
+              ))}
             </div>
+          ) : (
+            <p className="text-sm text-ink-muted">No orders recorded yet.</p>
           )}
         </Card>
 

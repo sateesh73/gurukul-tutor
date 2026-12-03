@@ -40,7 +40,7 @@ public class UserController {
 
     @GetMapping
     public ResponseEntity<List<UserDto>> findAll() {
-        if (tenantSecurity.isGurukulAdmin()) {
+        if (tenantSecurity.isGurukulAdmin() && !tenantSecurity.isContextSwitched()) {
             return ResponseEntity.ok(userService.findAll());
         }
         Long companyId = tenantSecurity.getCurrentCompanyId();
@@ -52,7 +52,7 @@ public class UserController {
 
     @GetMapping("/page")
     public ResponseEntity<Page<UserDto>> findAllPaged(@PageableDefault(size = 20) Pageable pageable) {
-        if (tenantSecurity.isGurukulAdmin()) {
+        if (tenantSecurity.isGurukulAdmin() && !tenantSecurity.isContextSwitched()) {
             return ResponseEntity.ok(userService.findAll(pageable));
         }
         Long companyId = tenantSecurity.getCurrentCompanyId();

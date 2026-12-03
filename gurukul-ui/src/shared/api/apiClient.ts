@@ -1,5 +1,7 @@
 const TOKEN_STORAGE_KEY = 'gurukul_access_token'
 const REFRESH_TOKEN_STORAGE_KEY = 'gurukul_refresh_token'
+const ACTIVE_COMPANY_STORAGE_KEY = 'gurukul_active_company_id'
+const ACTIVE_ACCESS_STORAGE_KEY = 'gurukul_active_access'
 
 export const AUTH_EXPIRED_EVENT = 'gurukul:auth-expired'
 export const AUTH_REFRESHED_EVENT = 'gurukul:auth-refreshed'
@@ -40,9 +42,39 @@ export function setStoredRefreshToken(token: string | null): void {
   }
 }
 
+export function getActiveCompanyId(): number | null {
+  const raw = localStorage.getItem(ACTIVE_COMPANY_STORAGE_KEY)
+  if (!raw) return null
+  const num = Number(raw)
+  return Number.isFinite(num) && num > 0 ? num : null
+}
+
+export function setActiveCompanyId(companyId: number | null): void {
+  if (companyId !== null && Number.isFinite(companyId) && companyId > 0) {
+    localStorage.setItem(ACTIVE_COMPANY_STORAGE_KEY, String(companyId))
+  } else {
+    localStorage.removeItem(ACTIVE_COMPANY_STORAGE_KEY)
+  }
+}
+
+export function getActiveAccess(): string | null {
+  const raw = localStorage.getItem(ACTIVE_ACCESS_STORAGE_KEY)
+  return raw && raw.trim() ? raw.trim().toUpperCase() : null
+}
+
+export function setActiveAccess(access: string | null): void {
+  if (access && access.trim()) {
+    localStorage.setItem(ACTIVE_ACCESS_STORAGE_KEY, access.trim().toUpperCase())
+  } else {
+    localStorage.removeItem(ACTIVE_ACCESS_STORAGE_KEY)
+  }
+}
+
 export function clearStoredAuth(): void {
   localStorage.removeItem(TOKEN_STORAGE_KEY)
   localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY)
+  localStorage.removeItem(ACTIVE_COMPANY_STORAGE_KEY)
+  localStorage.removeItem(ACTIVE_ACCESS_STORAGE_KEY)
 }
 
 type TokenRefresher = () => Promise<string | null>
@@ -129,6 +161,7 @@ export async function refreshAccessToken(): Promise<string | null> {
 interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown
   skipAuth?: boolean
+  skipCompanyContext?: boolean
   _retried?: boolean
 }
 
@@ -136,6 +169,7 @@ function buildPayloadAndHeaders(
   body: unknown,
   customHeaders: HeadersInit | undefined,
   skipAuth: boolean,
+  skipCompanyContext: boolean,
   overrideToken?: string,
 ): { headers: Headers; payload: BodyInit | undefined } {
   const headers = new Headers(customHeaders)
@@ -143,6 +177,16 @@ function buildPayloadAndHeaders(
     const token = overrideToken ?? getStoredToken()
     if (token) {
       headers.set('Authorization', `Bearer ${token}`)
+    }
+    if (!skipCompanyContext) {
+      const activeCompanyId = getActiveCompanyId()
+      if (activeCompanyId !== null) {
+        headers.set('X-Company-Context', String(activeCompanyId))
+      }
+      const activeAccess = getActiveAccess()
+      if (activeAccess !== null) {
+        headers.set('X-Access-Context', activeAccess)
+      }
     }
   }
 
@@ -168,8 +212,15 @@ function buildPayloadAndHeaders(
  * Automatically attaches Bearer JWT, handles deduplicated 401 refresh + retry, and normalizes errors.
  */
 export async function apiRequest<T>(url: string, options: RequestOptions = {}): Promise<T> {
-  const { body, skipAuth = false, _retried = false, headers: customHeaders, ...rest } = options
-  const { headers, payload } = buildPayloadAndHeaders(body, customHeaders, skipAuth)
+  const {
+    body,
+    skipAuth = false,
+    skipCompanyContext = false,
+    _retried = false,
+    headers: customHeaders,
+    ...rest
+  } = options
+  const { headers, payload } = buildPayloadAndHeaders(body, customHeaders, skipAuth, skipCompanyContext)
 
   let response = await fetch(url, {
     ...rest,
@@ -180,7 +231,7 @@ export async function apiRequest<T>(url: string, options: RequestOptions = {}): 
   if (response.status === 401 && !skipAuth && !_retried) {
     const refreshedToken = await refreshAccessToken()
     if (refreshedToken) {
-      const retry = buildPayloadAndHeaders(body, customHeaders, false, refreshedToken)
+      const retry = buildPayloadAndHeaders(body, customHeaders, false, skipCompanyContext, refreshedToken)
       response = await fetch(url, {
         ...rest,
         headers: retry.headers,

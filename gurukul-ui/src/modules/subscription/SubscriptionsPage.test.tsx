@@ -112,4 +112,56 @@ describe('SubscriptionsPage', () => {
       expect(enrollSpy).toHaveBeenCalledWith({ productCode: 'COURSE', durationDays: 365 })
     })
   })
+
+  it('renders enrolled service cards for active company and student subscriptions', async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        userId: 12,
+        username: 'student_nalanda',
+        companyId: 2,
+        isGurukulAdmin: false,
+        isCompanyAdmin: false,
+      },
+    })
+
+    vi.spyOn(subscriptionApi, 'getProducts').mockResolvedValue([
+      {
+        productId: 'p1',
+        productCode: 'COURSE',
+        name: 'Course Studio',
+        description: 'Courses & lessons',
+        monthlyPrice: 49,
+        active: true,
+      },
+    ])
+    vi.spyOn(subscriptionApi, 'getMyCompanySubscriptions').mockResolvedValue([
+      {
+        subscriptionId: 'cs1',
+        companyId: 2,
+        productCode: 'COURSE',
+        status: 'ACTIVE',
+        startDate: '2026-11-29T00:00:00',
+        endDate: '2027-11-29T00:00:00',
+      },
+    ])
+    vi.spyOn(subscriptionApi, 'getMyStudentSubscriptions').mockResolvedValue([
+      {
+        subscriptionId: 'ss1',
+        userId: '12',
+        companyId: 2,
+        productCode: 'COURSE',
+        activePackage: 'GOLD',
+        purchasedItemIds: ['c1'],
+        status: 'ACTIVE',
+      },
+    ])
+    vi.spyOn(subscriptionApi, 'getMyOrders').mockResolvedValue([])
+
+    render(<SubscriptionsPage />)
+
+    expect(await screen.findByText('Enrolled Services & Active Plans')).toBeInTheDocument()
+    expect(screen.getByText('2 enrolled')).toBeInTheDocument()
+    expect(screen.getByText('Institution Plan')).toBeInTheDocument()
+    expect(screen.getByText('GOLD Package')).toBeInTheDocument()
+  })
 })

@@ -14,11 +14,24 @@ export interface AuthUser {
   username: string
   email: string
   companyId: number | null
+  homeCompanyId?: number | null
   roles: string[]
   access: AccessRole
   accessLevel: number
+  homeAccess?: AccessRole
   isGurukulAdmin: boolean
   isCompanyAdmin: boolean
+  canSwitchContext?: boolean
+  isContextSwitched?: boolean
+}
+
+export interface ContextSwitchResponse {
+  homeCompanyId: number
+  activeCompanyId: number
+  companyName: string
+  companyCode: string
+  effectiveAccess: AccessRole
+  switched: boolean
 }
 
 export interface CompanyDto {

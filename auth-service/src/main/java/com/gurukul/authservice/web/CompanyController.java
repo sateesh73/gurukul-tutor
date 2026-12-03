@@ -42,7 +42,8 @@ public class CompanyController {
 
     @GetMapping
     public ResponseEntity<List<CompanyDto>> findAll() {
-        if (tenantSecurity.isGurukulAdmin()) {
+        if ((tenantSecurity.isGurukulAdmin() || tenantSecurity.isGurukulAssociate())
+                && !tenantSecurity.isContextSwitched()) {
             return ResponseEntity.ok(companyService.findAll());
         }
         Long companyId = tenantSecurity.getCurrentCompanyId();
@@ -54,7 +55,8 @@ public class CompanyController {
 
     @GetMapping("/page")
     public ResponseEntity<Page<CompanyDto>> findAllPaged(@PageableDefault(size = 20) Pageable pageable) {
-        if (tenantSecurity.isGurukulAdmin()) {
+        if ((tenantSecurity.isGurukulAdmin() || tenantSecurity.isGurukulAssociate())
+                && !tenantSecurity.isContextSwitched()) {
             return ResponseEntity.ok(companyService.findAll(pageable));
         }
         Long companyId = tenantSecurity.getCurrentCompanyId();
