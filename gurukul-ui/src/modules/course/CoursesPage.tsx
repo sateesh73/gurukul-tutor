@@ -41,11 +41,21 @@ export function CoursesPage() {
   const [moduleTitle, setModuleTitle] = useState('Module 1: Foundations')
   const [savingCourse, setSavingCourse] = useState(false)
 
-  // Lesson creation form
+  // Course search & filter state
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | CourseStatus>('ALL')
+  const [pkgFilter, setPkgFilter] = useState<'ALL' | SubscriptionPackage>('ALL')
+
+  // Lesson & module creation form
+  const [targetModuleId, setTargetModuleId] = useState('')
+  const [newModuleTitle, setNewModuleTitle] = useState('')
+  const [savingModule, setSavingModule] = useState(false)
   const [lessonTitle, setLessonTitle] = useState('')
   const [lessonType, setLessonType] = useState<LessonType>('TEXT')
   const [lessonDuration, setLessonDuration] = useState('15')
   const [lessonText, setLessonText] = useState('')
+  const [lessonVideoUrl, setLessonVideoUrl] = useState('')
+  const [lessonPreview, setLessonPreview] = useState(false)
   const [lessonFile, setLessonFile] = useState<File | null>(null)
   const [savingLesson, setSavingLesson] = useState(false)
 
@@ -157,33 +167,85 @@ export function CoursesPage() {
     }
   }
 
+  useEffect(() => {
+    if (selectedCourse?.modules?.length) {
+      const stillExists = selectedCourse.modules.some((m) => m.moduleId === targetModuleId)
+      if (!stillExists) {
+        setTargetModuleId(selectedCourse.modules[0].moduleId)
+      }
+    } else {
+      setTargetModuleId('')
+    }
+  }, [selectedCourse, targetModuleId])
+
+  const handleAddModule = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!selectedCourse || !newModuleTitle.trim()) return
+    setError(null)
+    setNotice(null)
+    setSavingModule(true)
+    try {
+      const nextModules = [
+        ...(selectedCourse.modules || []),
+        {
+          moduleId: `mod-${Date.now()}`,
+          title: newModuleTitle.trim(),
+          orderIndex: (selectedCourse.modules?.length || 0) + 1,
+          lessons: [],
+        },
+      ]
+      const updated = await courseApi.updateCourse(selectedCourse.courseId, {
+        name: selectedCourse.name,
+        description: selectedCourse.description,
+        price: selectedCourse.price,
+        subscriptionPackage: selectedCourse.subscriptionPackage,
+        status: selectedCourse.status,
+        modules: nextModules,
+      })
+      setSelectedCourse(updated)
+      setTargetModuleId(nextModules[nextModules.length - 1].moduleId)
+      setNewModuleTitle('')
+      setNotice('Added module to curriculum.')
+      await loadCourses()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to add module')
+    } finally {
+      setSavingModule(false)
+    }
+  }
+
   const handleAddLesson = async (e: FormEvent) => {
     e.preventDefault()
     if (!selectedCourse || !selectedCourse.modules?.length) return
-    const targetModuleId = selectedCourse.modules[0].moduleId
+    const moduleId = targetModuleId || selectedCourse.modules[0].moduleId
     setError(null)
     setNotice(null)
     setSavingLesson(true)
     try {
       if (lessonType === 'VIDEO' && lessonFile) {
-        await courseApi.uploadVideoLesson(selectedCourse.courseId, targetModuleId, {
+        await courseApi.uploadVideoLesson(selectedCourse.courseId, moduleId, {
           file: lessonFile,
           title: lessonTitle.trim(),
           durationMinutes: Number(lessonDuration) || 0,
-          preview: false,
+          preview: lessonPreview,
           textContent: lessonText.trim() || undefined,
         })
       } else {
-        await courseApi.addLesson(selectedCourse.courseId, targetModuleId, {
+        await courseApi.addLesson(selectedCourse.courseId, moduleId, {
           title: lessonTitle.trim(),
           type: lessonType,
           durationMinutes: Number(lessonDuration) || 0,
-          preview: false,
+          preview: lessonPreview,
           textContent: lessonText.trim() || undefined,
+          ...(lessonType === 'VIDEO' && lessonVideoUrl.trim()
+            ? { videoUrl: lessonVideoUrl.trim() }
+            : {}),
         })
       }
       setLessonTitle('')
       setLessonText('')
+      setLessonVideoUrl('')
+      setLessonPreview(false)
       setLessonFile(null)
       setNotice('Lesson added to curriculum.')
       const updated = await courseApi.getCourseById(selectedCourse.courseId)
@@ -229,6 +291,18 @@ export function CoursesPage() {
     }
   }
 
+  const filteredCourses = courses.filter((course) => {
+    const matchesSearch =
+      !searchQuery.trim() ||
+      course.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+      (course.description || '').toLowerCase().includes(searchQuery.trim().toLowerCase())
+    const matchesStatus = statusFilter === 'ALL' || course.status === statusFilter
+    const matchesPkg = pkgFilter === 'ALL' || course.subscriptionPackage === pkgFilter
+    return matchesSearch && matchesStatus && matchesPkg
+  })
+
+  const completedCoursesCount = Object.values(progressMap).filter((p) => p.completed).length
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -238,12 +312,17 @@ export function CoursesPage() {
             Courses &amp; Lessons
           </h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Browse company courses, manage text or video lessons, and track completion progress.
+            Browse company courses, upload video or text lessons, and earn completion certificates.
           </p>
         </div>
-        <Button variant="outline" onClick={loadCourses} disabled={loading}>
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </Button>
+        <div className="flex items-center gap-2">
+          {completedCoursesCount > 0 && (
+            <Badge tone="success">{completedCoursesCount} Completed</Badge>
+          )}
+          <Button variant="outline" onClick={loadCourses} disabled={loading}>
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -260,12 +339,47 @@ export function CoursesPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Course List */}
         <Card className={isStaff ? 'lg:col-span-2 space-y-4' : 'lg:col-span-3 space-y-4'}>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-lg font-semibold text-ink">Course Catalog</h2>
-            <span className="font-mono text-xs text-ink-muted">{courses.length} courses</span>
+            <span className="font-mono text-xs text-ink-muted">
+              {filteredCourses.length} of {courses.length} courses
+            </span>
           </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Input
+              label="Search"
+              placeholder="Search courses..."
+              aria-label="Search courses"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <Select
+              label="Status"
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'ALL' | CourseStatus)}
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PUBLISHED">Published</option>
+              <option value="DRAFT">Draft</option>
+              <option value="ARCHIVED">Archived</option>
+            </Select>
+            <Select
+              label="Tier"
+              aria-label="Filter by tier"
+              value={pkgFilter}
+              onChange={(e) => setPkgFilter(e.target.value as 'ALL' | SubscriptionPackage)}
+            >
+              <option value="ALL">All Tiers</option>
+              <option value="SILVER">SILVER</option>
+              <option value="GOLD">GOLD</option>
+              <option value="PLATINUM">PLATINUM</option>
+            </Select>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
-            {courses.map((course) => {
+            {filteredCourses.map((course) => {
               const progress = progressMap[course.courseId]
               const isSelected = selectedCourse?.courseId === course.courseId
               return (
@@ -317,6 +431,20 @@ export function CoursesPage() {
                     >
                       Open Curriculum
                     </Button>
+                    {isStaff && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="px-2.5 py-1 text-xs text-brand"
+                        onClick={() => {
+                          setSelectedCourse(course)
+                          setActiveLessonContent(null)
+                          setLessonType('VIDEO')
+                        }}
+                      >
+                        + Video Lesson
+                      </Button>
+                    )}
                     {isStaff && course.status !== 'PUBLISHED' && (
                       <Button
                         type="button"
@@ -341,9 +469,9 @@ export function CoursesPage() {
                 </div>
               )
             })}
-            {!loading && courses.length === 0 && (
+            {!loading && filteredCourses.length === 0 && (
               <p className="text-sm text-ink-muted col-span-2 py-6 text-center">
-                No courses available yet.
+                {courses.length === 0 ? 'No courses available yet.' : 'No courses match your filters.'}
               </p>
             )}
           </div>
@@ -430,6 +558,31 @@ export function CoursesPage() {
                 </Badge>
               )}
             </div>
+
+            {progressMap[selectedCourse.courseId]?.completed &&
+              progressMap[selectedCourse.courseId]?.certificateId && (
+                <div className="rounded-xl border border-success/50 bg-success-container/40 p-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-success">
+                      Course Completed · Certificate Awarded
+                    </p>
+                    <h3 className="font-display text-base font-bold text-ink">
+                      {user?.username || 'Student'} — {selectedCourse.name}
+                    </h3>
+                    <p className="font-mono text-xs text-ink-muted">
+                      Certificate ID: {progressMap[selectedCourse.courseId].certificateId}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="px-3 py-1.5 text-xs"
+                    onClick={() => window.print()}
+                  >
+                    Print Certificate
+                  </Button>
+                </div>
+              )}
 
             {selectedCourse.modules?.map((mod) => (
               <div
@@ -578,60 +731,149 @@ export function CoursesPage() {
           </Card>
 
           {isStaff && selectedCourse.modules?.length > 0 && (
-            <Card>
-              <h2 className="font-display text-lg font-semibold text-ink">Add Lesson</h2>
-              <p className="mt-1 text-xs text-ink-muted">
-                Add a text lesson or upload a video lesson to {selectedCourse.modules[0].title}.
-              </p>
-              <form onSubmit={handleAddLesson} className="mt-5 space-y-4">
-                <Input
-                  label="Lesson Title"
-                  placeholder="e.g. Introduction to Limits"
-                  value={lessonTitle}
-                  onChange={(e) => setLessonTitle(e.target.value)}
-                  required
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  <Select
-                    label="Lesson Type"
-                    value={lessonType}
-                    onChange={(e) => setLessonType(e.target.value as LessonType)}
-                  >
-                    <option value="TEXT">TEXT</option>
-                    <option value="VIDEO">VIDEO</option>
-                  </Select>
-                  <Input
-                    label="Duration (min)"
-                    type="number"
-                    min="0"
-                    value={lessonDuration}
-                    onChange={(e) => setLessonDuration(e.target.value)}
-                  />
+            <div className="space-y-6">
+              <Card>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-lg font-semibold text-ink">Add Lesson</h2>
+                  <div className="flex rounded-lg border border-outline-variant/60 p-0.5 bg-surface-low">
+                    <button
+                      type="button"
+                      onClick={() => setLessonType('TEXT')}
+                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                        lessonType === 'TEXT'
+                          ? 'bg-brand-container text-white'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      Text
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLessonType('VIDEO')}
+                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                        lessonType === 'VIDEO'
+                          ? 'bg-brand-container text-white'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      Video
+                    </button>
+                  </div>
                 </div>
-                <Input
-                  label="Text Content / Notes"
-                  placeholder="Lesson notes or summary"
-                  value={lessonText}
-                  onChange={(e) => setLessonText(e.target.value)}
-                />
-                {lessonType === 'VIDEO' && (
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-ink">
-                      Video File (optional)
-                    </label>
-                    <input
-                      type="file"
-                      accept="video/*"
-                      onChange={(e) => setLessonFile(e.target.files?.[0] || null)}
-                      className="block w-full text-xs text-ink-muted"
+                <p className="mt-1 text-xs text-ink-muted">
+                  Upload a video lecture or add text notes to any module.
+                </p>
+                <form onSubmit={handleAddLesson} className="mt-4 space-y-4">
+                  {selectedCourse.modules.length > 1 && (
+                    <Select
+                      label="Target Module"
+                      value={targetModuleId}
+                      onChange={(e) => setTargetModuleId(e.target.value)}
+                    >
+                      {selectedCourse.modules.map((m) => (
+                        <option key={m.moduleId} value={m.moduleId}>
+                          {m.title}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                  <Input
+                    label="Lesson Title"
+                    placeholder="e.g. Introduction to Limits"
+                    value={lessonTitle}
+                    onChange={(e) => setLessonTitle(e.target.value)}
+                    required
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <Select
+                      label="Lesson Type"
+                      value={lessonType}
+                      onChange={(e) => setLessonType(e.target.value as LessonType)}
+                    >
+                      <option value="TEXT">TEXT</option>
+                      <option value="VIDEO">VIDEO</option>
+                    </Select>
+                    <Input
+                      label="Duration (min)"
+                      type="number"
+                      min="0"
+                      value={lessonDuration}
+                      onChange={(e) => setLessonDuration(e.target.value)}
                     />
                   </div>
-                )}
-                <Button type="submit" className="w-full" disabled={savingLesson}>
-                  {savingLesson ? 'Adding...' : 'Add Lesson'}
-                </Button>
-              </form>
-            </Card>
+                  <Input
+                    label="Text Content / Notes"
+                    placeholder="Lesson notes or summary"
+                    value={lessonText}
+                    onChange={(e) => setLessonText(e.target.value)}
+                  />
+                  {lessonType === 'VIDEO' && (
+                    <div className="space-y-3 rounded-xl border border-dashed border-brand/50 bg-surface-low p-3.5">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="video-lesson-file"
+                          className="block text-xs font-semibold text-ink"
+                        >
+                          Upload Video File (MP4, WebM, MOV)
+                        </label>
+                        <input
+                          id="video-lesson-file"
+                          type="file"
+                          accept="video/*"
+                          onChange={(e) => setLessonFile(e.target.files?.[0] || null)}
+                          className="block w-full text-xs text-ink-muted file:mr-3 file:rounded-lg file:border-0 file:bg-brand-container file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:opacity-90"
+                        />
+                        {lessonFile && (
+                          <p className="font-mono text-[11px] text-success">
+                            Selected: {lessonFile.name} ({(lessonFile.size / (1024 * 1024)).toFixed(2)} MB)
+                          </p>
+                        )}
+                      </div>
+                      <Input
+                        label="Or External Video URL (optional)"
+                        placeholder="https://..."
+                        value={lessonVideoUrl}
+                        onChange={(e) => setLessonVideoUrl(e.target.value)}
+                      />
+                    </div>
+                  )}
+                  <label className="flex items-center gap-2 text-xs font-medium text-ink">
+                    <input
+                      type="checkbox"
+                      checked={lessonPreview}
+                      onChange={(e) => setLessonPreview(e.target.checked)}
+                    />
+                    Allow free preview before enrollment
+                  </label>
+                  <Button type="submit" className="w-full" disabled={savingLesson}>
+                    {savingLesson
+                      ? 'Uploading...'
+                      : lessonType === 'VIDEO'
+                        ? 'Upload & Add Video Lesson'
+                        : 'Add Lesson'}
+                  </Button>
+                </form>
+              </Card>
+
+              <Card>
+                <h2 className="font-display text-base font-semibold text-ink">Add Module</h2>
+                <p className="mt-1 text-xs text-ink-muted">
+                  Organize lessons into additional chapters or weeks.
+                </p>
+                <form onSubmit={handleAddModule} className="mt-4 space-y-3">
+                  <Input
+                    label="New Module Title"
+                    placeholder="e.g. Module 2: Derivatives"
+                    value={newModuleTitle}
+                    onChange={(e) => setNewModuleTitle(e.target.value)}
+                    required
+                  />
+                  <Button type="submit" variant="outline" className="w-full" disabled={savingModule}>
+                    {savingModule ? 'Adding Module...' : 'Add Module'}
+                  </Button>
+                </form>
+              </Card>
+            </div>
           )}
         </div>
       )}

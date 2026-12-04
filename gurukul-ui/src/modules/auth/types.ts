@@ -72,3 +72,14 @@ export interface UpdateUserRequest {
   companyId: number
   access: AccessRole
 }
+
+export interface AuditLogDto {
+  id: number
+  action: string
+  actorUsername: string
+  companyId: number | null
+  target: string | null
+  details: string | null
+  correlationId: string | null
+  createdAt: string
+}

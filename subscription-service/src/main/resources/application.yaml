@@ -60,6 +60,8 @@ management:
       show-details: always
 
 logging:
+  pattern:
+    level: "%5p [corrId=%X{correlationId:-none}]"
   level:
     com.gurukul: DEBUG
     org.springframework: INFO

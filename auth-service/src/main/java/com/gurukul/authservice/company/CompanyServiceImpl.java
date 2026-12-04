@@ -1,5 +1,6 @@
 package com.gurukul.authservice.company;
 
+import com.gurukul.authservice.audit.AuditLogService;
 import com.gurukul.authservice.dto.CompanyDto;
 import com.gurukul.authservice.dto.CreateCompanyRequest;
 import com.gurukul.authservice.exception.DuplicateResourceException;
@@ -23,6 +24,7 @@ class CompanyServiceImpl implements CompanyService {
 
     private final CompanyRepository companyRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AuditLogService auditLogService;
 
     @Override
     public CompanyDto create(CreateCompanyRequest request) {
@@ -43,6 +45,7 @@ class CompanyServiceImpl implements CompanyService {
                 request.adminEmail(),
                 request.adminPassword()
         ));
+        auditLogService.record("COMPANY_CREATED", saved.getCompanyId(), saved.getCode(), "Created company " + saved.getName());
 
         return toDto(saved);
     }
@@ -83,7 +86,9 @@ class CompanyServiceImpl implements CompanyService {
 
         existing.setName(request.name());
         existing.setCode(request.code());
-        return toDto(companyRepository.save(existing));
+        Company updated = companyRepository.save(existing);
+        auditLogService.record("COMPANY_UPDATED", updated.getCompanyId(), updated.getCode(), "Updated company " + updated.getName());
+        return toDto(updated);
     }
 
     @Override
@@ -92,6 +97,7 @@ class CompanyServiceImpl implements CompanyService {
             throw new ResourceNotFoundException("Company not found with id: " + companyId);
         }
         companyRepository.deleteById(companyId);
+        auditLogService.record("COMPANY_DELETED", companyId, String.valueOf(companyId), "Deleted company #" + companyId);
     }
 
     @Override

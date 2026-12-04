@@ -12,19 +12,19 @@ public class GatewayRoutesConfig {
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
         return builder.routes()
                 .route("auth-service", r -> r
-                        .path("/api/v1/auth/**", "/api/v1/companies/**", "/api/v1/users/**")
+                        .path("/api/v1/auth/**", "/api/v1/companies/**", "/api/v1/users/**", "/api/v1/audit-logs/**")
                         .filters(f -> f.circuitBreaker(c -> c
                                 .setName("authServiceCB")
                                 .setFallbackUri("forward:/fallback/auth-service")))
                         .uri("lb://auth-service"))
                 .route("course-service", r -> r
-                        .path("/api/v1/courses/**")
+                        .path("/api/v1/courses/**", "/api/v1/progress/**", "/media/**")
                         .filters(f -> f.circuitBreaker(c -> c
                                 .setName("courseServiceCB")
                                 .setFallbackUri("forward:/fallback/course-service")))
                         .uri("lb://course-service"))
                 .route("subscription-service", r -> r
-                        .path("/api/v1/subscriptions/**")
+                        .path("/api/v1/products/**", "/api/v1/subscriptions/**")
                         .filters(f -> f.circuitBreaker(c -> c
                                 .setName("subscriptionServiceCB")
                                 .setFallbackUri("forward:/fallback/subscription-service")))

@@ -281,4 +281,114 @@ describe('CoursesPage', () => {
       )
     })
   })
+
+  it('supports uploading a video lesson, adding a module, filtering courses, and displaying completion certificates', async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        userId: 5,
+        username: 'teacher1',
+        companyId: 2,
+        accessLevel: 3,
+        isGurukulAdmin: false,
+        isCompanyAdmin: false,
+      },
+    })
+
+    const courseObj = {
+      courseId: 'c1',
+      companyId: 2,
+      name: 'Physics 101',
+      description: 'Mechanics and waves',
+      price: 59,
+      subscriptionPackage: 'GOLD' as const,
+      status: 'PUBLISHED' as const,
+      modules: [
+        {
+          moduleId: 'm1',
+          title: 'Module 1: Kinematics',
+          orderIndex: 1,
+          lessons: [],
+        },
+      ],
+    }
+
+    vi.spyOn(courseApi, 'getCourses').mockResolvedValue([courseObj])
+    vi.spyOn(courseApi, 'getMyProgress').mockResolvedValue([
+      {
+        progressId: 'p1',
+        userId: '5',
+        companyId: 2,
+        courseId: 'c1',
+        completedLessonIds: ['l1'],
+        passedQuizIds: [],
+        totalLessons: 1,
+        progressPercent: 100,
+        completed: true,
+        certificateId: 'CERT-PHY-2026',
+      },
+    ])
+    vi.spyOn(quizApi, 'getQuizzes').mockResolvedValue([])
+    const uploadSpy = vi.spyOn(courseApi, 'uploadVideoLesson').mockResolvedValue({
+      lessonId: 'v2',
+      title: 'Newton Laws Video',
+      type: 'VIDEO',
+      durationMinutes: 20,
+      preview: true,
+    })
+    const updateCourseSpy = vi.spyOn(courseApi, 'updateCourse').mockResolvedValue({
+      ...courseObj,
+      modules: [
+        ...courseObj.modules,
+        { moduleId: 'm2', title: 'Module 2: Dynamics', orderIndex: 2, lessons: [] },
+      ],
+    })
+    vi.spyOn(courseApi, 'getCourseById').mockResolvedValue(courseObj)
+
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <CoursesPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Physics 101')).toBeInTheDocument()
+
+    // Filter courses by search
+    const searchInput = screen.getByLabelText('Search courses')
+    await user.type(searchInput, 'Nonexistent')
+    expect(screen.getByText('No courses match your filters.')).toBeInTheDocument()
+    await user.clear(searchInput)
+
+    // Click "+ Video Lesson" shortcut on course card
+    await user.click(screen.getByRole('button', { name: /\+ video lesson/i }))
+
+    // Certificate card should appear for completed course
+    expect(await screen.findByText(/Course Completed · Certificate Awarded/i)).toBeInTheDocument()
+    expect(screen.getByText(/Certificate ID: CERT-PHY-2026/)).toBeInTheDocument()
+
+    // Upload a video file
+    await user.type(screen.getByLabelText(/lesson title/i), 'Newton Laws Video')
+    const file = new File(['video-bytes'], 'newton.mp4', { type: 'video/mp4' })
+    const fileInput = screen.getByLabelText(/upload video file/i) as HTMLInputElement
+    await user.upload(fileInput, file)
+    await user.click(screen.getByRole('button', { name: /upload & add video lesson/i }))
+
+    await waitFor(() => {
+      expect(uploadSpy).toHaveBeenCalledWith('c1', 'm1', {
+        file,
+        title: 'Newton Laws Video',
+        durationMinutes: 15,
+        preview: false,
+        textContent: undefined,
+      })
+    })
+
+    // Add a second module
+    await user.type(screen.getByLabelText(/new module title/i), 'Module 2: Dynamics')
+    await user.click(screen.getByRole('button', { name: /add module/i }))
+
+    await waitFor(() => {
+      expect(updateCourseSpy).toHaveBeenCalled()
+    })
+  })
 })

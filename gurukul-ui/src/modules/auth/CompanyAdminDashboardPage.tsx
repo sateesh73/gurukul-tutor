@@ -11,6 +11,7 @@ import type {
   ProductDto,
   StudentSubscriptionDto,
 } from '../subscription/types'
+import { AuditTrailCard } from './AuditTrailCard'
 import { authApi } from './authApi'
 import { useAuth } from './AuthContext'
 import type { AccessRole, CompanyDto, UserDto } from './types'
@@ -369,6 +370,8 @@ export function CompanyAdminDashboardPage() {
           </form>
         </Card>
       </div>
+
+      {canAdministerCompany && <AuditTrailCard />}
     </div>
   )
 }

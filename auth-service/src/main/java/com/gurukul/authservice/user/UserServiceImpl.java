@@ -1,5 +1,6 @@
 package com.gurukul.authservice.user;
 
+import com.gurukul.authservice.audit.AuditLogService;
 import com.gurukul.authservice.company.CompanyService;
 import com.gurukul.authservice.dto.CreateUserRequest;
 import com.gurukul.authservice.dto.UpdateUserRequest;
@@ -27,6 +28,7 @@ class UserServiceImpl implements UserService {
     private final CompanyService companyService;
     private final PasswordEncoder passwordEncoder;
     private final KeycloakProvisioningService keycloakProvisioningService;
+    private final AuditLogService auditLogService;
 
     // Default company code for Gurukul (ID: 1)
     private static final Long GURUKUL_COMPANY_ID = 1L;
@@ -71,6 +73,7 @@ class UserServiceImpl implements UserService {
                 saved.getAccess()
         );
         registerCreateRollbackCleanup(saved.getUsername());
+        auditLogService.record("USER_CREATED", saved.getCompanyId(), saved.getUsername(), "Created user with access=" + saved.getAccess());
         return toDto(saved);
     }
 
@@ -202,6 +205,7 @@ class UserServiceImpl implements UserService {
                 previousCompanyId,
                 previousAccess
         );
+        auditLogService.record("USER_UPDATED", saved.getCompanyId(), saved.getUsername(), "Updated user with access=" + saved.getAccess());
         return toDto(saved);
     }
 
@@ -223,6 +227,7 @@ class UserServiceImpl implements UserService {
         userRepository.delete(existing);
         userRepository.flush();
         keycloakProvisioningService.deleteUser(existing.getUsername());
+        auditLogService.record("USER_DELETED", existing.getCompanyId(), existing.getUsername(), "Deleted user #" + userId);
     }
 
     @Override

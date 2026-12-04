@@ -4,6 +4,7 @@ import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { Card } from '../../shared/components/Card'
 import { Input } from '../../shared/components/Input'
+import { AuditTrailCard } from './AuditTrailCard'
 import { authApi } from './authApi'
 import type { CompanyDto, UserDto } from './types'
 
@@ -295,6 +296,8 @@ export function GurukulAdminDashboardPage() {
           </table>
         </div>
       </Card>
+
+      <AuditTrailCard />
     </div>
   )
 }

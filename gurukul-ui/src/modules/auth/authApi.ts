@@ -1,6 +1,7 @@
 import { apiClient } from '../../shared/api/apiClient'
 import type {
   AccessRole,
+  AuditLogDto,
   CompanyDto,
   ContextSwitchResponse,
   CreateCompanyRequest,
@@ -88,4 +89,7 @@ export const authApi = {
     apiClient.put<UserDto>(`/api/v1/users/${id}`, req),
 
   deleteUser: (id: number) => apiClient.delete<void>(`/api/v1/users/${id}`),
+
+  getAuditLogs: (limit = 25) =>
+    apiClient.get<AuditLogDto[]>(`/api/v1/audit-logs?limit=${limit}`),
 }

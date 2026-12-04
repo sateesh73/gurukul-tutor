@@ -59,6 +59,10 @@ public class TenantSecurityService {
         return effectiveAccess() == Access.ADMIN && Objects.equals(getCurrentCompanyId(), companyId);
     }
 
+    public boolean canReadAuditLogs() {
+        return isGurukulAdmin() || effectiveAccess() == Access.ADMIN;
+    }
+
     public boolean canReadUsersInCompany(Long companyId) {
         if (isGurukulAdmin()) {
             return true;

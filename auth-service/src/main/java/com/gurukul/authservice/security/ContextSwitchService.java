@@ -1,5 +1,6 @@
 package com.gurukul.authservice.security;
 
+import com.gurukul.authservice.audit.AuditLogService;
 import com.gurukul.authservice.company.CompanyService;
 import com.gurukul.authservice.dto.CompanyDto;
 import com.gurukul.authservice.dto.ContextSwitchResponse;
@@ -33,6 +34,7 @@ public class ContextSwitchService {
 
     private final CompanyService companyService;
     private final UserService userService;
+    private final AuditLogService auditLogService;
 
     public Long getHomeCompanyId() {
         if (!UserContext.isAuthenticated()) {
@@ -142,6 +144,12 @@ public class ContextSwitchService {
         log.info("Context switch by user='{}' (homeCompany={}, effectiveAccess={}) -> targetCompany={} ({})",
                 UserContext.getCurrentUsername(), homeCompanyId, effectiveAccess,
                 company.companyId(), company.code());
+        auditLogService.record(
+                "CONTEXT_SWITCH",
+                company.companyId(),
+                company.code(),
+                "Switched context to companyId=" + company.companyId() + " with access=" + effectiveAccess
+        );
 
         return new ContextSwitchResponse(
                 homeCompanyId,
