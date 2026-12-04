@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
@@ -8,14 +8,13 @@ import { authApi } from '../../modules/auth/authApi'
 import { useAuth } from '../../modules/auth/AuthContext'
 import { ACCESS_LEVEL_MAP, type AccessRole, type CompanyDto } from '../../modules/auth/types'
 
-const ALL_ACCESS_ROLES: AccessRole[] = ['ADMIN', 'ASSOCIATE', 'TEACHER', 'STUDENT', 'TEMP']
+const SWITCHABLE_ACCESS_ROLES: AccessRole[] = ['ADMIN', 'ASSOCIATE', 'TEACHER', 'STUDENT']
 
-const ACCESS_LABELS: Record<AccessRole, { label: string; sublabel: string }> = {
+const ACCESS_LABELS: Record<Exclude<AccessRole, 'TEMP'>, { label: string; sublabel: string }> = {
   ADMIN: { label: 'Admin', sublabel: 'L1 · Full institution access' },
   ASSOCIATE: { label: 'Associate', sublabel: 'L2 · Operations & support' },
   TEACHER: { label: 'Teacher', sublabel: 'L3 · Courses & quizzes' },
   STUDENT: { label: 'Student', sublabel: 'L4 · Learning & exams' },
-  TEMP: { label: 'Temp', sublabel: 'L5 · Limited preview' },
 }
 
 interface NavItem {
@@ -30,6 +29,26 @@ export function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [companies, setCompanies] = useState<CompanyDto[]>([])
   const [switching, setSwitching] = useState(false)
+  const [accessMenuOpen, setAccessMenuOpen] = useState(false)
+  const accessMenuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!accessMenuOpen) return
+    const handlePointerDown = (e: MouseEvent) => {
+      if (accessMenuRef.current && !accessMenuRef.current.contains(e.target as Node)) {
+        setAccessMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccessMenuOpen(false)
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [accessMenuOpen])
 
   useEffect(() => {
     if (!user?.canSwitchContext) {
@@ -42,26 +61,39 @@ export function DashboardLayout() {
       .catch(() => setCompanies([]))
   }, [user?.canSwitchContext])
 
-  const companyOptions: DropdownOption[] = useMemo(
-    () =>
-      companies.map((c) => ({
+  const companyOptions: DropdownOption[] = useMemo(() => {
+    if (companies.length > 0) {
+      return companies.map((c) => ({
         value: String(c.companyId),
         label: c.name,
         sublabel: c.code,
         badge: c.companyId === user?.homeCompanyId ? 'Home' : undefined,
-      })),
-    [companies, user?.homeCompanyId],
-  )
+      }))
+    }
+    const fallbackId = user?.companyId ?? user?.homeCompanyId ?? 1
+    return [
+      {
+        value: String(fallbackId),
+        label: fallbackId === 1 ? 'Gurukul' : `Institution #${fallbackId}`,
+        badge: fallbackId === user?.homeCompanyId ? 'Home' : undefined,
+      },
+    ]
+  }, [companies, user?.companyId, user?.homeCompanyId])
 
-  const accessOptions: DropdownOption[] = useMemo(() => {
+  const accessOptions = useMemo(() => {
     const homeAccess = user?.homeAccess ?? user?.access ?? 'ADMIN'
     const minLevel = ACCESS_LEVEL_MAP[homeAccess]
-    return ALL_ACCESS_ROLES.filter((role) => ACCESS_LEVEL_MAP[role] >= minLevel).map((role) => ({
-      value: role,
-      label: ACCESS_LABELS[role].label,
-      sublabel: ACCESS_LABELS[role].sublabel,
-      badge: role === homeAccess ? 'Home' : undefined,
-    }))
+    return SWITCHABLE_ACCESS_ROLES.filter((role) => ACCESS_LEVEL_MAP[role] >= minLevel).map(
+      (role) => {
+        const meta = ACCESS_LABELS[role as Exclude<AccessRole, 'TEMP'>]
+        return {
+          value: role,
+          label: meta.label,
+          sublabel: meta.sublabel,
+          badge: role === homeAccess ? 'Home' : undefined,
+        }
+      },
+    )
   }, [user?.homeAccess, user?.access])
 
   const activeCompanyName = useMemo(() => {
@@ -227,45 +259,123 @@ export function DashboardLayout() {
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             {user?.canSwitchContext && (
-              <div className="flex items-center gap-2">
-                {companyOptions.length > 0 && (
-                  <SearchableDropdown
-                    label="Company"
-                    ariaLabel="Switch Company Context"
-                    options={companyOptions}
-                    value={String(user.companyId ?? user.homeCompanyId ?? 1)}
-                    onChange={(val) => void handleContextChange(val)}
-                    searchPlaceholder="Search company..."
-                    disabled={switching}
-                    minWidthClass="min-w-[170px]"
-                  />
-                )}
-                <SearchableDropdown
-                  label="Access"
-                  ariaLabel="Switch Access Level"
-                  options={accessOptions}
-                  value={user.access}
-                  onChange={(val) => void handleAccessChange(val)}
-                  searchPlaceholder="Search access..."
-                  disabled={switching}
-                  minWidthClass="min-w-[130px]"
-                />
-              </div>
+              <SearchableDropdown
+                label="Company"
+                ariaLabel="Switch Company Context"
+                options={companyOptions}
+                value={String(user.companyId ?? user.homeCompanyId ?? 1)}
+                onChange={(val) => void handleContextChange(val)}
+                searchPlaceholder="Search company..."
+                disabled={switching}
+                minWidthClass="min-w-[180px]"
+              />
             )}
             <ThemeToggle />
             {user && (
               <div className="flex items-center gap-2 border-l border-outline-variant/60 pl-2.5">
-                <div className="hidden md:flex items-center gap-2 rounded-lg border border-outline-variant/60 bg-surface-low px-2.5 py-1">
-                  <span className="max-w-[120px] truncate text-xs font-semibold text-ink">
-                    {user.username}
-                  </span>
-                  <Badge
-                    tone={user.isGurukulAdmin ? 'brand' : 'tertiary'}
-                    className="whitespace-nowrap shrink-0"
-                  >
-                    {user.isGurukulAdmin ? 'GURUKUL ADMIN' : user.access}
-                  </Badge>
-                </div>
+                {user.canSwitchContext ? (
+                  <div ref={accessMenuRef} className="relative">
+                    <button
+                      type="button"
+                      aria-label="Switch Access Level"
+                      aria-haspopup="listbox"
+                      aria-expanded={accessMenuOpen}
+                      disabled={switching}
+                      onClick={() => setAccessMenuOpen((prev) => !prev)}
+                      className="flex items-center gap-2 rounded-lg border border-outline-variant/70 bg-surface-low px-2.5 py-1 text-left transition-colors hover:border-brand/60 hover:bg-surface-container focus:outline-none focus:ring-2 focus:ring-brand/30 cursor-pointer disabled:opacity-50"
+                    >
+                      <span className="max-w-[120px] truncate text-xs font-semibold text-ink">
+                        {user.username}
+                      </span>
+                      <Badge
+                        tone={user.isGurukulAdmin ? 'brand' : 'tertiary'}
+                        className="whitespace-nowrap shrink-0"
+                      >
+                        {user.isGurukulAdmin ? 'GURUKUL ADMIN' : user.access}
+                      </Badge>
+                      <svg
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150 ${
+                          accessMenuOpen ? 'rotate-180 text-brand' : ''
+                        }`}
+                        aria-hidden="true"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    </button>
+
+                    {accessMenuOpen && (
+                      <div
+                        role="listbox"
+                        aria-label="Switch Access Level"
+                        className="absolute right-0 z-50 mt-2 w-64 origin-top-right rounded-xl border border-outline-variant bg-surface-lowest p-1.5 shadow-xl space-y-0.5"
+                      >
+                        <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                          Switch Access Level
+                        </p>
+                        {accessOptions.map((opt) => {
+                          const active = opt.value === user.access
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="option"
+                              aria-selected={active}
+                              onClick={() => {
+                                setAccessMenuOpen(false)
+                                void handleAccessChange(opt.value)
+                              }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors duration-100 cursor-pointer ${
+                                active
+                                  ? 'bg-tertiary-container text-on-tertiary-container'
+                                  : 'text-ink hover:bg-surface-container'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold">{opt.label}</p>
+                                <p
+                                  className={`truncate text-[11px] ${
+                                    active ? 'text-on-tertiary-container/80' : 'text-ink-muted'
+                                  }`}
+                                >
+                                  {opt.sublabel}
+                                </p>
+                              </div>
+                              {opt.badge && (
+                                <span
+                                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold shrink-0 ${
+                                    active
+                                      ? 'bg-surface-lowest/70 text-on-tertiary-container'
+                                      : 'bg-surface-container text-ink-muted'
+                                  }`}
+                                >
+                                  {opt.badge}
+                                </span>
+                              )}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="hidden md:flex items-center gap-2 rounded-lg border border-outline-variant/60 bg-surface-low px-2.5 py-1">
+                    <span className="max-w-[120px] truncate text-xs font-semibold text-ink">
+                      {user.username}
+                    </span>
+                    <Badge
+                      tone={user.isGurukulAdmin ? 'brand' : 'tertiary'}
+                      className="whitespace-nowrap shrink-0"
+                    >
+                      {user.isGurukulAdmin ? 'GURUKUL ADMIN' : user.access}
+                    </Badge>
+                  </div>
+                )}
                 <Button
                   variant="outline"
                   className="px-3 py-1.5 text-xs whitespace-nowrap"

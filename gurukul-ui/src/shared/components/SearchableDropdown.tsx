@@ -145,7 +145,7 @@ export function SearchableDropdown({
                   }}
                   className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors duration-100 cursor-pointer ${
                     active
-                      ? 'bg-brand-container text-white'
+                      ? 'bg-tertiary-container text-on-tertiary-container'
                       : 'text-ink hover:bg-surface-container'
                   }`}
                 >
@@ -154,7 +154,7 @@ export function SearchableDropdown({
                     {opt.sublabel && (
                       <p
                         className={`truncate text-[11px] ${
-                          active ? 'text-white/80' : 'text-ink-muted'
+                          active ? 'text-on-tertiary-container/80' : 'text-ink-muted'
                         }`}
                       >
                         {opt.sublabel}
@@ -166,7 +166,7 @@ export function SearchableDropdown({
                       <span
                         className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                           active
-                            ? 'bg-white/20 text-white'
+                            ? 'bg-surface-lowest/70 text-on-tertiary-container'
                             : 'bg-surface-container text-ink-muted'
                         }`}
                       >

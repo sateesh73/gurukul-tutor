@@ -541,194 +541,304 @@ export function CoursesPage() {
         )}
       </div>
 
-      {/* Selected Course Curriculum, Video Player & Course Quizzes */}
-      {selectedCourse && (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="lg:col-span-2 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-xl font-bold text-ink">{selectedCourse.name}</h2>
-                <p className="text-xs text-ink-muted">
-                  Curriculum modules, lessons, and course quizzes
-                </p>
+      {/* Selected Course Udemy-Inspired Hero + 2-Column Curriculum & Studio */}
+      {selectedCourse && (() => {
+        const allLessons = selectedCourse.modules?.flatMap((m) => m.lessons || []) || []
+        const totalDuration = allLessons.reduce((sum, l) => sum + (l.durationMinutes || 0), 0)
+        const firstVideoLesson = allLessons.find((l) => l.type === 'VIDEO')
+        const courseProgress = progressMap[selectedCourse.courseId]
+
+        return (
+          <div className="space-y-6">
+            {/* Dark Spruce Hero Banner */}
+            <div className="rounded-2xl bg-[#00262B] text-white p-6 sm:p-8 shadow-sm">
+              <div className="grid gap-6 lg:grid-cols-3 lg:items-center">
+                <div className="lg:col-span-2 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-semibold text-white">
+                      {selectedCourse.category || 'Curriculum'}
+                    </span>
+                    <span className="rounded-full bg-[#D2471F] px-2.5 py-0.5 font-semibold text-white">
+                      {selectedCourse.subscriptionPackage}
+                    </span>
+                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-white/90">
+                      {selectedCourse.status}
+                    </span>
+                  </div>
+
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                    {selectedCourse.name}
+                  </h2>
+                  <p className="text-sm text-white/80 max-w-2xl leading-relaxed">
+                    {selectedCourse.description || 'Structured multi-module course with video lectures, notes, and assessments.'}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-white/85 font-mono">
+                    <span>{selectedCourse.modules?.length || 0} modules</span>
+                    <span>·</span>
+                    <span>{allLessons.length} lessons</span>
+                    <span>·</span>
+                    <span>{totalDuration} min total</span>
+                    {courseProgress && (
+                      <>
+                        <span>·</span>
+                        <span className="text-[#6ED3C6] font-semibold">
+                          {Math.round(courseProgress.progressPercent)}% complete
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Udemy-style Right Preview / Price Card */}
+                <div className="rounded-xl bg-surface-lowest text-ink p-5 shadow-md space-y-3 border border-outline-variant/40">
+                  <div className="flex items-baseline justify-between">
+                    <div>
+                      <span className="font-display text-2xl font-bold tabular-nums text-ink">
+                        ${Number(selectedCourse.price).toFixed(2)}
+                      </span>
+                      <span className="ml-1.5 text-xs text-ink-muted">
+                        · {selectedCourse.subscriptionPackage} Tier
+                      </span>
+                    </div>
+                    {courseProgress?.certificateId && (
+                      <Badge tone="success">
+                        Certificate: {courseProgress.certificateId}
+                      </Badge>
+                    )}
+                  </div>
+
+                  {courseProgress && (
+                    <div className="space-y-1">
+                      <div className="h-2 w-full rounded-full bg-surface-container overflow-hidden">
+                        <div
+                          className="h-full bg-success transition-all"
+                          style={{ width: `${Math.min(100, Math.round(courseProgress.progressPercent))}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-ink-muted">
+                        {courseProgress.completedLessonIds?.length || 0} of {allLessons.length} lessons completed
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {firstVideoLesson && (
+                      <Button
+                        type="button"
+                        className="flex-1 text-xs"
+                        onClick={() => handleOpenLesson(selectedCourse.courseId, firstVideoLesson.lessonId)}
+                      >
+                        Preview Video
+                      </Button>
+                    )}
+                    {isStaff && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="flex-1 text-xs"
+                        onClick={() => setLessonType('VIDEO')}
+                      >
+                        + Add Video
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
-              {progressMap[selectedCourse.courseId]?.certificateId && (
-                <Badge tone="success">
-                  Certificate: {progressMap[selectedCourse.courseId].certificateId}
-                </Badge>
-              )}
             </div>
 
-            {progressMap[selectedCourse.courseId]?.completed &&
-              progressMap[selectedCourse.courseId]?.certificateId && (
-                <div className="rounded-xl border border-success/50 bg-success-container/40 p-4 flex flex-wrap items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-success">
-                      Course Completed · Certificate Awarded
-                    </p>
-                    <h3 className="font-display text-base font-bold text-ink">
-                      {user?.username || 'Student'} — {selectedCourse.name}
-                    </h3>
-                    <p className="font-mono text-xs text-ink-muted">
-                      Certificate ID: {progressMap[selectedCourse.courseId].certificateId}
-                    </p>
+            <div className="grid gap-6 lg:grid-cols-3">
+              <div className="lg:col-span-2 space-y-6">
+                {courseProgress?.completed && courseProgress?.certificateId && (
+                  <div className="rounded-xl border border-success/50 bg-success-container/40 p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-success">
+                        Course Completed · Certificate Awarded
+                      </p>
+                      <h3 className="font-display text-base font-bold text-ink">
+                        {user?.username || 'Student'} — {selectedCourse.name}
+                      </h3>
+                      <p className="font-mono text-xs text-ink-muted">
+                        Certificate ID: {courseProgress.certificateId}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="px-3 py-1.5 text-xs"
+                      onClick={() => window.print()}
+                    >
+                      Print Certificate
+                    </Button>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="px-3 py-1.5 text-xs"
-                    onClick={() => window.print()}
-                  >
-                    Print Certificate
-                  </Button>
-                </div>
-              )}
+                )}
 
-            {selectedCourse.modules?.map((mod) => (
-              <div
-                key={mod.moduleId}
-                className="rounded-xl border border-outline-variant/60 bg-surface-low p-4 space-y-3"
-              >
-                <h3 className="font-display text-sm font-semibold text-ink">{mod.title}</h3>
-                <div className="space-y-2">
-                  {mod.lessons?.map((lesson) => {
-                    const completed = progressMap[selectedCourse.courseId]?.completedLessonIds?.includes(
-                      lesson.lessonId,
+                {activeLessonContent && (
+                  <Card className="border-brand/40 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-display text-base font-semibold text-ink">
+                        {activeLessonContent.title}
+                      </h4>
+                      <Badge tone="brand">{activeLessonContent.type}</Badge>
+                    </div>
+                    {activeLessonContent.type === 'VIDEO' && activeLessonContent.accessUrl && (
+                      <video
+                        controls
+                        src={activeLessonContent.accessUrl}
+                        preload="metadata"
+                        className="w-full rounded-lg bg-black max-h-[420px]"
+                      />
+                    )}
+                    {activeLessonContent.textContent && (
+                      <p className="text-sm text-ink whitespace-pre-wrap">
+                        {activeLessonContent.textContent}
+                      </p>
+                    )}
+                    {activeLessonContent.accessUrl && (
+                      <p className="font-mono text-xs text-ink-muted break-all">
+                        Media URL: {activeLessonContent.accessUrl}
+                      </p>
+                    )}
+                  </Card>
+                )}
+
+                <Card className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold text-ink">Course Content</h3>
+                    <span className="font-mono text-xs text-ink-muted">
+                      {selectedCourse.modules?.length || 0} modules · {allLessons.length} lessons
+                    </span>
+                  </div>
+
+                  {selectedCourse.modules?.map((mod) => {
+                    const modDuration = (mod.lessons || []).reduce(
+                      (s, l) => s + (l.durationMinutes || 0),
+                      0,
                     )
                     return (
                       <div
-                        key={lesson.lessonId}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-lowest px-3.5 py-2.5 border border-outline-variant/40"
+                        key={mod.moduleId}
+                        className="rounded-xl border border-outline-variant/60 bg-surface-low overflow-hidden"
                       >
-                        <div className="flex items-center gap-2.5">
-                          <Badge tone={lesson.type === 'VIDEO' ? 'brand' : 'neutral'}>
-                            {lesson.type}
-                          </Badge>
-                          <span className="text-sm font-medium text-ink">{lesson.title}</span>
+                        <div className="px-4 py-3 bg-surface-container/60 border-b border-outline-variant/50 flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="font-display text-sm font-bold text-ink">{mod.title}</h4>
                           <span className="font-mono text-[11px] text-ink-muted">
-                            {lesson.durationMinutes}m
+                            {mod.lessons?.length || 0} lessons · {modDuration}m
                           </span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="px-2.5 py-1 text-xs"
-                            onClick={() => handleOpenLesson(selectedCourse.courseId, lesson.lessonId)}
-                          >
-                            View
-                          </Button>
-                          <Button
-                            type="button"
-                            variant={completed ? 'ghost' : 'primary'}
-                            className="px-2.5 py-1 text-xs"
-                            onClick={() => handleCompleteLesson(selectedCourse.courseId, lesson.lessonId)}
-                          >
-                            {completed ? 'Completed' : 'Mark Complete'}
-                          </Button>
-                          {isStaff && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className="px-2 py-1 text-xs text-danger"
-                              onClick={() =>
-                                handleDeleteLesson(selectedCourse.courseId, mod.moduleId, lesson.lessonId)
-                              }
-                            >
-                              Delete
-                            </Button>
+                        <div className="p-3 space-y-2">
+                          {mod.lessons?.map((lesson) => {
+                            const completed = courseProgress?.completedLessonIds?.includes(
+                              lesson.lessonId,
+                            )
+                            return (
+                              <div
+                                key={lesson.lessonId}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-lowest px-3.5 py-2.5 border border-outline-variant/40"
+                              >
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                  <Badge tone={lesson.type === 'VIDEO' ? 'brand' : 'neutral'}>
+                                    {lesson.type}
+                                  </Badge>
+                                  <span className="text-sm font-medium text-ink">{lesson.title}</span>
+                                  {lesson.preview && <Badge tone="tertiary">Free Preview</Badge>}
+                                  <span className="font-mono text-[11px] text-ink-muted">
+                                    {lesson.durationMinutes}m
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="px-2.5 py-1 text-xs"
+                                    onClick={() => handleOpenLesson(selectedCourse.courseId, lesson.lessonId)}
+                                  >
+                                    View
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant={completed ? 'ghost' : 'primary'}
+                                    className="px-2.5 py-1 text-xs"
+                                    onClick={() => handleCompleteLesson(selectedCourse.courseId, lesson.lessonId)}
+                                  >
+                                    {completed ? 'Completed' : 'Mark Complete'}
+                                  </Button>
+                                  {isStaff && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      className="px-2 py-1 text-xs text-danger"
+                                      onClick={() =>
+                                        handleDeleteLesson(selectedCourse.courseId, mod.moduleId, lesson.lessonId)
+                                      }
+                                    >
+                                      Delete
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            )
+                          })}
+                          {(!mod.lessons || mod.lessons.length === 0) && (
+                            <p className="text-xs text-ink-muted px-1 py-2">
+                              No lessons in this module yet.
+                            </p>
                           )}
                         </div>
                       </div>
                     )
                   })}
-                  {(!mod.lessons || mod.lessons.length === 0) && (
-                    <p className="text-xs text-ink-muted">No lessons in this module yet.</p>
+                </Card>
+
+                {/* Course Quizzes Section */}
+                <Card className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-sm font-semibold text-ink">Course Quizzes</h3>
+                      <p className="text-xs text-ink-muted">
+                        Assessments linked to this course.
+                      </p>
+                    </div>
+                    <Link
+                      to={`/quizzes?courseId=${encodeURIComponent(selectedCourse.courseId)}`}
+                      className="text-xs font-semibold text-brand hover:underline"
+                    >
+                      Open Course Quizzes →
+                    </Link>
+                  </div>
+                  {courseQuizzes.length > 0 ? (
+                    <div className="space-y-2">
+                      {courseQuizzes.map((q) => {
+                        const passed = courseProgress?.passedQuizIds?.includes(q.quizId)
+                        return (
+                          <div
+                            key={q.quizId}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-low px-3.5 py-2.5 border border-outline-variant/40"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <span className="text-sm font-medium text-ink">{q.title}</span>
+                              <span className="font-mono text-[11px] text-ink-muted">
+                                {q.questionCount} MCQs · {q.durationMinutes}m
+                              </span>
+                              {passed && <Badge tone="success">Passed</Badge>}
+                            </div>
+                            <Link
+                              to={`/quizzes?courseId=${encodeURIComponent(selectedCourse.courseId)}`}
+                              className="rounded-lg border border-outline-variant px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-container"
+                            >
+                              Take Quiz
+                            </Link>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-ink-muted">
+                      No quizzes linked to this course yet.
+                    </p>
                   )}
-                </div>
+                </Card>
               </div>
-            ))}
-
-            {activeLessonContent && (
-              <div className="rounded-xl border border-brand/40 bg-surface-low p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-display text-base font-semibold text-ink">
-                    {activeLessonContent.title}
-                  </h4>
-                  <Badge tone="brand">{activeLessonContent.type}</Badge>
-                </div>
-                {activeLessonContent.type === 'VIDEO' && activeLessonContent.accessUrl && (
-                  <video
-                    controls
-                    src={activeLessonContent.accessUrl}
-                    preload="metadata"
-                    className="w-full rounded-lg bg-black max-h-[420px]"
-                  />
-                )}
-                {activeLessonContent.textContent && (
-                  <p className="text-sm text-ink whitespace-pre-wrap">
-                    {activeLessonContent.textContent}
-                  </p>
-                )}
-                {activeLessonContent.accessUrl && (
-                  <p className="font-mono text-xs text-ink-muted break-all">
-                    Media URL: {activeLessonContent.accessUrl}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Course Quizzes Section */}
-            <div className="rounded-xl border border-outline-variant/60 bg-surface-low p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-sm font-semibold text-ink">Course Quizzes</h3>
-                  <p className="text-xs text-ink-muted">
-                    Assessments linked to this course.
-                  </p>
-                </div>
-                <Link
-                  to={`/quizzes?courseId=${encodeURIComponent(selectedCourse.courseId)}`}
-                  className="text-xs font-semibold text-brand hover:underline"
-                >
-                  Open Course Quizzes →
-                </Link>
-              </div>
-              {courseQuizzes.length > 0 ? (
-                <div className="space-y-2">
-                  {courseQuizzes.map((q) => {
-                    const passed = progressMap[selectedCourse.courseId]?.passedQuizIds?.includes(
-                      q.quizId,
-                    )
-                    return (
-                      <div
-                        key={q.quizId}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-lowest px-3.5 py-2.5 border border-outline-variant/40"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-sm font-medium text-ink">{q.title}</span>
-                          <span className="font-mono text-[11px] text-ink-muted">
-                            {q.questionCount} MCQs · {q.durationMinutes}m
-                          </span>
-                          {passed && <Badge tone="success">Passed</Badge>}
-                        </div>
-                        <Link
-                          to={`/quizzes?courseId=${encodeURIComponent(selectedCourse.courseId)}`}
-                          className="rounded-lg border border-outline-variant px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-low"
-                        >
-                          Take Quiz
-                        </Link>
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : (
-                <p className="text-xs text-ink-muted">
-                  No quizzes linked to this course yet.
-                </p>
-              )}
-            </div>
-          </Card>
 
           {isStaff && selectedCourse.modules?.length > 0 && (
             <div className="space-y-6">
@@ -875,8 +985,10 @@ export function CoursesPage() {
               </Card>
             </div>
           )}
-        </div>
-      )}
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }

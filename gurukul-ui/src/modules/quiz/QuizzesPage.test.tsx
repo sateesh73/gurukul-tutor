@@ -85,13 +85,15 @@ describe('QuizzesPage', () => {
     expect(screen.getByRole('heading', { name: 'Create MCQ Quiz' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
 
-    await user.selectOptions(screen.getByLabelText(/filter by course/i), 'c1')
+    await user.click(screen.getByLabelText(/filter by course/i))
+    await user.click(await screen.findByRole('option', { name: /Calculus 101/i }))
     await waitFor(() => {
       expect(getQuizzesSpy).toHaveBeenCalledWith('c1')
     })
 
     await user.type(screen.getByLabelText(/quiz title/i), 'Java Basics')
-    await user.selectOptions(screen.getByLabelText(/linked course/i), 'c1')
+    await user.click(screen.getByLabelText(/linked course/i))
+    await user.click(await screen.findByRole('option', { name: /Calculus 101/i }))
     const negInput = screen.getByLabelText(/negative marking/i)
     await user.clear(negInput)
     await user.type(negInput, '0.25')

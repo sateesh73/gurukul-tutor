@@ -3,26 +3,27 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #FFF8F8;
-  --surface: #FFF8F8;
+  color-scheme: light;
+  --bg: #FAF9F6;
+  --surface: #FAF9F6;
   --surface-lowest: #FFFFFF;
-  --surface-low: #FEF0F2;
-  --surface-container: #F8EBEC;
-  --surface-high: #F2E5E7;
-  --surface-variant: #F3DDE1;
-  --on-surface: #201A1B;
-  --on-surface-variant: #524346;
-  --primary: #400D21;
-  --primary-container: #5B2336;
+  --surface-low: #F2F0EA;
+  --surface-container: #EAE7DF;
+  --surface-high: #E0DDD3;
+  --surface-variant: #D5D2C8;
+  --on-surface: #0F2024;
+  --on-surface-variant: #4A5A5E;
+  --primary: #00262B;
+  --primary-container: #00262B;
   --on-primary: #FFFFFF;
-  --secondary: #76555E;
-  --secondary-container: #FDD2DC;
-  --on-secondary-container: #400D21;
-  --tertiary: #002808;
-  --tertiary-container: #E7F5DC;
-  --on-tertiary-container: #1A3B1D;
-  --outline: #847376;
-  --outline-variant: #D6C1C5;
+  --secondary: #D2471F;
+  --secondary-container: #FDE8E1;
+  --on-secondary-container: #7A230B;
+  --tertiary: #2E524F;
+  --tertiary-container: #DDE7E4;
+  --on-tertiary-container: #0F2E2B;
+  --outline: #768488;
+  --outline-variant: #D5D2C8;
   --success: #15803D;
   --success-container: #DCFCE7;
   --on-success-container: #14532D;
@@ -35,26 +36,27 @@
 }
 
 .dark {
-  --bg: #181213;
-  --surface: #181213;
-  --surface-lowest: #120D0E;
-  --surface-low: #201A1B;
-  --surface-container: #241E1F;
-  --surface-high: #2F282A;
-  --surface-variant: #524346;
-  --on-surface: #ECDFE1;
-  --on-surface-variant: #D6C1C5;
-  --primary: #FFB1C6;
-  --primary-container: #5B2336;
-  --on-primary: #541D30;
-  --secondary: #E6BCC5;
-  --secondary-container: #5D3E46;
-  --on-secondary-container: #FFD9E1;
-  --tertiary: #A0D39E;
-  --tertiary-container: #1E3A24;
-  --on-tertiary-container: #C9FEC6;
-  --outline: #9F8C90;
-  --outline-variant: #524346;
+  color-scheme: dark;
+  --bg: #0B1719;
+  --surface: #0B1719;
+  --surface-lowest: #081214;
+  --surface-low: #112225;
+  --surface-container: #172D31;
+  --surface-high: #1E393E;
+  --surface-variant: #2B494E;
+  --on-surface: #F4F2EC;
+  --on-surface-variant: #B5C4C6;
+  --primary: #6ED3C6;
+  --primary-container: #0E4D54;
+  --on-primary: #062124;
+  --secondary: #F06439;
+  --secondary-container: #532011;
+  --on-secondary-container: #FFD9CE;
+  --tertiary: #8EC7BE;
+  --tertiary-container: #163B37;
+  --on-tertiary-container: #CDEEE9;
+  --outline: #6F868A;
+  --outline-variant: #264146;
   --success: #4ADE80;
   --success-container: #14532D;
   --on-success-container: #DCFCE7;
@@ -96,6 +98,12 @@
   --font-display: "Mulish", system-ui, sans-serif;
   --font-sans: "Instrument Sans", system-ui, sans-serif;
   --font-mono: "Source Code Pro", ui-monospace, monospace;
+}
+
+select,
+select option {
+  background-color: var(--surface-lowest);
+  color: var(--on-surface);
 }
 
 body {

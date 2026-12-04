@@ -69,11 +69,11 @@ describe('DashboardLayout company and access context switchers', () => {
     })
     expect(await screen.findByText('Company View')).toBeInTheDocument()
 
-    // 2. Open Access searchable dropdown, search "Teacher", and select it
+    // 2. Click user pill (Switch Access Level) — no search box and no TEMP option
     const accessTrigger = screen.getByLabelText('Switch Access Level')
     await user.click(accessTrigger)
-    const accessSearch = screen.getByPlaceholderText('Search access...')
-    await user.type(accessSearch, 'Teacher')
+    expect(screen.queryByPlaceholderText('Search access...')).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Temp/i })).not.toBeInTheDocument()
     await user.click(screen.getByRole('option', { name: /Teacher/i }))
 
     await waitFor(() => {

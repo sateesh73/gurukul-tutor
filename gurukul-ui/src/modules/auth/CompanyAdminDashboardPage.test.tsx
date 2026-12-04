@@ -56,7 +56,8 @@ describe('CompanyAdminDashboardPage', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     expect(screen.getByText('Edit Member #11')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Leave blank to keep current password')).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText(/access role/i), 'ASSOCIATE')
+    await user.click(screen.getByLabelText(/access role/i))
+    await user.click(screen.getByRole('option', { name: /associate \(level 2\)/i }))
     await user.click(screen.getByRole('button', { name: /update member/i }))
 
     await waitFor(() => {
@@ -86,7 +87,8 @@ describe('CompanyAdminDashboardPage', () => {
     await user.type(screen.getByLabelText(/username/i), 'rohit')
     await user.type(screen.getByLabelText(/email/i), 'rohit@oxford.edu')
     await user.type(screen.getByLabelText(/temporary password/i), 'pass123')
-    await user.selectOptions(screen.getByLabelText(/access role/i), 'STUDENT')
+    await user.click(screen.getByLabelText(/access role/i))
+    await user.click(screen.getByRole('option', { name: /student \(level 4\)/i }))
     await user.click(screen.getByRole('button', { name: /invite user/i }))
 
     await waitFor(() => {
