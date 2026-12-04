@@ -173,6 +173,11 @@ export function DashboardLayout() {
       visible: true,
     },
     {
+      to: '/attendance',
+      label: 'Attendance & Calendar',
+      visible: true,
+    },
+    {
       to: '/subscriptions',
       label: 'Products & Plans',
       visible: true,

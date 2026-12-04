@@ -8,6 +8,7 @@ import { Input, Select } from '../../shared/components/Input'
 import { useAuth } from '../auth/AuthContext'
 import { quizApi } from '../quiz/quizApi'
 import type { QuizSummaryDto } from '../quiz/types'
+import { attendanceApi } from '../attendance/attendanceApi'
 import { CourseNotesPanel } from '../resource/CourseNotesPanel'
 import type { SubscriptionPackage } from '../subscription/types'
 import { courseApi } from './courseApi'
@@ -94,6 +95,15 @@ export function CoursesPage() {
     if (!selectedCourse?.courseId) {
       setCourseQuizzes([])
       return
+    }
+    if (!isStaff && selectedCourse.name) {
+      attendanceApi
+        .registerRoster({
+          courseId: selectedCourse.courseId,
+          courseTitle: selectedCourse.name,
+          enrolledVia: 'COURSE',
+        })
+        .catch(() => undefined)
     }
     let cancelled = false
     quizApi

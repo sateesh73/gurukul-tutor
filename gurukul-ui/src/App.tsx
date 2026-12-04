@@ -6,6 +6,7 @@ import { GurukulAdminDashboardPage } from './modules/auth/GurukulAdminDashboardP
 import { LoginPage } from './modules/auth/LoginPage'
 import { ProtectedRoute } from './modules/auth/ProtectedRoute'
 import { SignUpPage } from './modules/auth/SignUpPage'
+import { AttendancePage } from './modules/attendance/AttendancePage'
 import { CoursesPage } from './modules/course/CoursesPage'
 import { QuizzesPage } from './modules/quiz/QuizzesPage'
 import { NotesPage } from './modules/resource/NotesPage'
@@ -49,6 +50,7 @@ export function App() {
               <Route path="/courses" element={<CoursesPage />} />
               <Route path="/quizzes" element={<QuizzesPage />} />
               <Route path="/notes" element={<NotesPage />} />
+              <Route path="/attendance" element={<AttendancePage />} />
               <Route path="/subscriptions" element={<SubscriptionsPage />} />
             </Route>
 

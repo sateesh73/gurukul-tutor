@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -41,6 +42,25 @@ class ResourceDataInitializer implements CommandLineRunner {
                     .build();
             repository.save(notesTool);
             log.info("Registered default NOTES tool in resourcedb for companyId=1");
+        }
+        if (repository.findByCompanyIdAndToolTypeOrderByCreatedAtDesc(1L, ToolType.ATTENDANCE_SHEET).isEmpty()) {
+            ResourceTool attendanceTool = ResourceTool.builder()
+                    .companyId(1L)
+                    .title("Gurukul Attendance & Calendar")
+                    .description("Online & offline class attendance register, monthly marks report, and Notion-style calendar linked to notes.")
+                    .toolType(ToolType.ATTENDANCE_SHEET)
+                    .productCode("ATTENDANCE_SHEET")
+                    .subscriptionPackage(SubscriptionPackage.SILVER)
+                    .targetAudience("ALL")
+                    .price(new BigDecimal("19.00"))
+                    .sellable(true)
+                    .payload(Map.of("modes", List.of("ONLINE", "OFFLINE"), "calendarEnabled", true))
+                    .createdBy("system")
+                    .createdAt(Instant.now())
+                    .updatedAt(Instant.now())
+                    .build();
+            repository.save(attendanceTool);
+            log.info("Registered default ATTENDANCE_SHEET tool in resourcedb for companyId=1");
         }
     }
 }
