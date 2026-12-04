@@ -13,6 +13,7 @@ public record NoteDto(
         String content,
         String courseId,
         String courseTitle,
+        NoteVisibility visibility,
         Instant createdAt,
         Instant updatedAt
 ) {

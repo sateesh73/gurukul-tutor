@@ -3,14 +3,18 @@ import { ApiError } from '../../shared/api/apiClient'
 import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { FileExplorer, type ExplorerFileItem } from '../../shared/components/FileExplorer'
+import { useAuth } from '../auth/AuthContext'
 import { NoteEditorPane } from './NoteEditorPane'
 import { notesApi } from './notesApi'
-import type { CourseMaterialDto, NoteDto, NoteFolderDto, SearchHitDto } from './types'
+import type { CourseMaterialDto, NoteDto, NoteFolderDto, NoteVisibility, SearchHitDto } from './types'
 
 const DEFAULT_NOTE_HTML =
   '<h2>Untitled Note</h2><p>Write lecture notes, formulas, or key takeaways here...</p>'
 
 export function NotesPage() {
+  const { user } = useAuth()
+  const isStaff = Boolean(user && user.accessLevel <= 3)
+
   const [notes, setNotes] = useState<NoteDto[]>([])
   const [folders, setFolders] = useState<NoteFolderDto[]>([])
   const [materials, setMaterials] = useState<CourseMaterialDto[]>([])
@@ -23,6 +27,7 @@ export function NotesPage() {
   // Editor state
   const [fileName, setFileName] = useState('')
   const [folderPath, setFolderPath] = useState('')
+  const [visibility, setVisibility] = useState<NoteVisibility>('PERSONAL')
   const [content, setContent] = useState(DEFAULT_NOTE_HTML)
 
   // VS Code pane controls
@@ -41,11 +46,13 @@ export function NotesPage() {
     if (!note) {
       setFileName('')
       setFolderPath(defaultFolder ?? '')
+      setVisibility('PERSONAL')
       setContent(DEFAULT_NOTE_HTML)
       return
     }
     setFileName(note.fileName)
     setFolderPath(note.folderPath || '')
+    setVisibility(note.visibility || 'PERSONAL')
     setContent(note.content || '<p></p>')
   }, [])
 
@@ -136,6 +143,7 @@ export function NotesPage() {
             folderPath: folderPath.trim(),
             fileName: fileName.trim(),
             content,
+            visibility: isStaff ? visibility : 'PERSONAL',
           })
           populateEditor(updated)
           setNotice(`Updated "${updated.fullPath}".`)
@@ -144,6 +152,7 @@ export function NotesPage() {
             folderPath: folderPath.trim(),
             fileName: fileName.trim(),
             content,
+            visibility: isStaff ? visibility : 'PERSONAL',
           })
           populateEditor(created)
           if (created.folderPath) setSelectedFolder(created.folderPath)
@@ -352,6 +361,9 @@ export function NotesPage() {
             fullPath={liveFullPath}
             content={content}
             courseTitle={selectedNote?.courseTitle}
+            visibility={visibility}
+            canChooseVisibility={isStaff}
+            readOnly={Boolean(selectedNote && selectedNote.visibility === 'PUBLIC' && !isStaff)}
             folderSuggestions={allFolderPaths}
             isEditingExisting={Boolean(selectedNote)}
             saving={saving}
@@ -367,9 +379,14 @@ export function NotesPage() {
             }}
             onFileNameChange={setFileName}
             onFolderPathChange={setFolderPath}
+            onVisibilityChange={setVisibility}
             onContentChange={setContent}
             onSave={handleSaveNote}
-            onDelete={handleDeleteNote}
+            onDelete={
+              selectedNote && (!selectedNote.visibility || selectedNote.visibility === 'PERSONAL' || isStaff)
+                ? handleDeleteNote
+                : undefined
+            }
           />
         </div>
       </div>

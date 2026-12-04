@@ -1,7 +1,10 @@
 package com.gurukul.notes;
 
+import com.gurukul.attendance.AttendanceService;
 import com.gurukul.dto.CourseMaterialDto;
+import com.gurukul.dto.CourseRosterDto;
 import com.gurukul.dto.SearchHitDto;
+import com.gurukul.notifications.NotificationService;
 import com.gurukul.search.SearchService;
 import com.gurukul.util.CorrelationUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -32,16 +35,22 @@ public class CourseMaterialService {
     private final CourseMaterialRepository repository;
     private final SearchService searchService;
     private final MinioStorageClient minioStorageClient;
+    private final AttendanceService attendanceService;
+    private final NotificationService notificationService;
     private final Path uploadRoot;
 
     public CourseMaterialService(
             CourseMaterialRepository repository,
             SearchService searchService,
             MinioStorageClient minioStorageClient,
+            AttendanceService attendanceService,
+            NotificationService notificationService,
             @Value("${app.materials.upload-dir:./uploads/materials}") String uploadDir) {
         this.repository = repository;
         this.searchService = searchService;
         this.minioStorageClient = minioStorageClient;
+        this.attendanceService = attendanceService;
+        this.notificationService = notificationService;
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
@@ -110,6 +119,19 @@ public class CourseMaterialService {
         searchService.indexMaterial(
                 saved.getMaterialId(), companyId, normalizedCourseId, saved.getCourseTitle(),
                 saved.getTitle(), saved.getDescription(), saved.getFileName(), extractedText);
+
+        for (CourseRosterDto member : attendanceService.listRoster(companyId, normalizedCourseId)) {
+            if (!userId.equals(member.studentUserId())) {
+                notificationService.notifyUserAsync(
+                        companyId,
+                        member.studentUserId(),
+                        member.studentUsername(),
+                        "COURSE_MATERIAL",
+                        "New Study Material in " + (saved.getCourseTitle() != null ? saved.getCourseTitle() : normalizedCourseId),
+                        username + " shared \"" + saved.getTitle() + "\" (" + saved.getFileName() + ").",
+                        "/courses");
+            }
+        }
 
         log.info("[corrId={}] MATERIAL_UPLOADED materialId={} courseId={} file='{}' by={}",
                 CorrelationUtils.currentOrNone(), saved.getMaterialId(), normalizedCourseId, originalName, username);

@@ -6,6 +6,7 @@ public record CreateNoteRequest(
         String fileName,
         String content,
         String courseId,
-        String courseTitle
+        String courseTitle,
+        NoteVisibility visibility
 ) {
 }

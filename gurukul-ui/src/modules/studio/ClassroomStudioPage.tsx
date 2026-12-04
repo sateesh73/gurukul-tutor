@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { ApiError } from '../../shared/api/apiClient'
 import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
@@ -7,18 +8,21 @@ import { Input, Select } from '../../shared/components/Input'
 import { courseApi } from '../course/courseApi'
 import type { CourseDto } from '../course/types'
 import { CodeSandboxPanel } from './CodeSandboxPanel'
+import { GurukulVideoRoom } from './GurukulVideoRoom'
+import { GurukulWhiteboard } from './GurukulWhiteboard'
 import { studioApi } from './studioApi'
 import type { VideoSessionDto, WhiteboardSessionDto } from './types'
 
 type StudioTab = 'whiteboard' | 'video' | 'sandbox'
 
 export function ClassroomStudioPage() {
+  const [searchParams] = useSearchParams()
   const [tab, setTab] = useState<StudioTab>('whiteboard')
-  const [roomId, setRoomId] = useState('doubt-session')
+  const [roomId, setRoomId] = useState(() => searchParams.get('roomId') || 'doubt-session')
   const [wbSession, setWbSession] = useState<WhiteboardSessionDto | null>(null)
   const [videoSession, setVideoSession] = useState<VideoSessionDto | null>(null)
   const [courses, setCourses] = useState<CourseDto[]>([])
-  const [wbCourseId, setWbCourseId] = useState('')
+  const [wbCourseId, setWbCourseId] = useState(() => searchParams.get('courseId') || '')
   const [wbSummary, setWbSummary] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -57,7 +61,7 @@ export function ClassroomStudioPage() {
           <Badge tone="brand">Live Classroom Tools</Badge>
           <h1 className="mt-2 font-display text-3xl font-bold text-ink">Classroom Studio</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Collaborative Whiteboard (WBO), Live Video &amp; Screen Sharing (Jitsi Meet), and Multi-Language Code Sandbox (Judge0).
+            Collaborative Whiteboard, Live Video &amp; Screen Sharing, and Multi-Language Code Sandbox.
           </p>
         </div>
 
@@ -119,22 +123,13 @@ export function ClassroomStudioPage() {
               <span className="font-mono font-semibold text-ink">{wbSession.roomName}</span>
               <Badge tone="brand">Role: {wbSession.role}</Badge>
             </div>
-            <a
-              href={wbSession.wboUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs font-semibold text-brand hover:underline"
-            >
-              Open Fullscreen ↗
-            </a>
+            <span className="text-[11px] text-ink-muted">Gurukul Interactive Canvas</span>
           </div>
-          <div className="w-full h-[540px] rounded-xl border border-outline-variant/60 overflow-hidden bg-white">
-            <iframe
-              src={wbSession.wboUrl}
-              title="Collaborative Whiteboard"
-              className="w-full h-full border-0"
-            />
-          </div>
+          <GurukulWhiteboard
+            roomId={roomId}
+            roomName={wbSession.roomName}
+            role={wbSession.role}
+          />
           <div className="grid gap-2 sm:grid-cols-4 items-end rounded-xl border border-outline-variant/60 bg-surface-low p-3">
             <Select label="Course Folder" value={wbCourseId} onChange={(e) => setWbCourseId(e.target.value)}>
               <option value="">Whiteboards (General)</option>
@@ -180,30 +175,11 @@ export function ClassroomStudioPage() {
 
       {tab === 'video' && videoSession && (
         <Card className="space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-mono font-semibold text-ink">{videoSession.roomName}</span>
-              <Badge tone={videoSession.moderator ? 'brand' : 'neutral'}>
-                {videoSession.moderator ? 'Moderator' : 'Participant'}
-              </Badge>
-            </div>
-            <a
-              href={videoSession.jitsiUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs font-semibold text-brand hover:underline"
-            >
-              Open Jitsi in Tab ↗
-            </a>
-          </div>
-          <div className="w-full h-[540px] rounded-xl border border-outline-variant/60 overflow-hidden bg-black">
-            <iframe
-              src={videoSession.jitsiUrl}
-              title="Jitsi Live Video Class"
-              className="w-full h-full border-0"
-              allow="camera; microphone; fullscreen; display-capture"
-            />
-          </div>
+          <GurukulVideoRoom
+            roomName={videoSession.roomName}
+            displayName={videoSession.displayName}
+            moderator={videoSession.moderator}
+          />
         </Card>
       )}
 

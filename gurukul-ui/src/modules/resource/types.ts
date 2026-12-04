@@ -31,6 +31,8 @@ export interface UpsertResourceToolRequest {
   payload?: Record<string, unknown>
 }
 
+export type NoteVisibility = 'PERSONAL' | 'PUBLIC'
+
 export interface NoteDto {
   noteId: string
   companyId: number
@@ -42,6 +44,7 @@ export interface NoteDto {
   content: string
   courseId?: string | null
   courseTitle?: string | null
+  visibility?: NoteVisibility
   createdAt?: string
   updatedAt?: string
 }
@@ -64,6 +67,7 @@ export interface CreateNoteRequest {
   content?: string
   courseId?: string
   courseTitle?: string
+  visibility?: NoteVisibility
 }
 
 export interface UpdateNoteRequest {
@@ -71,6 +75,7 @@ export interface UpdateNoteRequest {
   folderPath?: string
   fileName?: string
   content?: string
+  visibility?: NoteVisibility
 }
 
 export interface CreateNoteFolderRequest {

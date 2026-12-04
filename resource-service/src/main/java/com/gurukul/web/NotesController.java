@@ -1,15 +1,20 @@
 package com.gurukul.web;
 
+import com.gurukul.attendance.AttendanceService;
 import com.gurukul.dto.CourseMaterialDto;
+import com.gurukul.dto.CourseRosterDto;
 import com.gurukul.dto.CreateNoteFolderRequest;
 import com.gurukul.dto.CreateNoteRequest;
 import com.gurukul.dto.NoteDto;
 import com.gurukul.dto.NoteFolderDto;
+import com.gurukul.dto.NoteVisibility;
 import com.gurukul.dto.RenameNoteFolderRequest;
 import com.gurukul.dto.UpdateNoteRequest;
 import com.gurukul.notes.CourseMaterialService;
 import com.gurukul.notes.NotesService;
+import com.gurukul.notifications.NotificationService;
 import com.gurukul.security.RequestContext;
+import org.springframework.util.StringUtils;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -32,6 +37,8 @@ public class NotesController {
 
     private final NotesService notesService;
     private final CourseMaterialService materialService;
+    private final AttendanceService attendanceService;
+    private final NotificationService notificationService;
 
     @GetMapping
     public List<NoteDto> listNotes(
@@ -60,25 +67,48 @@ public class NotesController {
     @PostMapping
     public ResponseEntity<NoteDto> createNote(
             @AuthenticationPrincipal Jwt jwt,
+            Authentication auth,
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @RequestHeader(value = "X-Access-Context", required = false) String accessContext,
             @Valid @RequestBody CreateNoteRequest request) {
         NoteDto created = notesService.createNote(
                 RequestContext.resolveUserId(jwt),
                 RequestContext.resolveCompanyId(jwt, companyContext),
                 RequestContext.resolveUsername(jwt),
+                RequestContext.isStaff(auth, accessContext),
                 request);
+        if (created.visibility() == NoteVisibility.PUBLIC && StringUtils.hasText(created.courseId())) {
+            Long cid = RequestContext.resolveCompanyId(jwt, companyContext);
+            String authorId = RequestContext.resolveUserId(jwt);
+            String authorName = RequestContext.resolveUsername(jwt);
+            for (CourseRosterDto member : attendanceService.listRoster(cid, created.courseId())) {
+                if (!authorId.equals(member.studentUserId())) {
+                    notificationService.notifyUserAsync(
+                            cid,
+                            member.studentUserId(),
+                            member.studentUsername(),
+                            "COURSE_NOTE",
+                            "New Course Note in " + (created.courseTitle() != null ? created.courseTitle() : created.courseId()),
+                            authorName + " published \"" + created.fileName() + "\".",
+                            "/courses");
+                }
+            }
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/{noteId}")
     public NoteDto updateNote(
             @AuthenticationPrincipal Jwt jwt,
+            Authentication auth,
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @RequestHeader(value = "X-Access-Context", required = false) String accessContext,
             @PathVariable String noteId,
             @Valid @RequestBody UpdateNoteRequest request) {
         return notesService.updateNote(
                 RequestContext.resolveUserId(jwt),
                 RequestContext.resolveCompanyId(jwt, companyContext),
+                RequestContext.isStaff(auth, accessContext),
                 noteId,
                 request);
     }

@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -85,5 +86,74 @@ class ClassroomStudioAndSandboxIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.folderPath").value("Java Fundamentals"))
                 .andExpect(jsonPath("$.courseId").value("c1"));
+
+        // Persist & retrieve collaborative whiteboard state
+        mockMvc.perform(put("/api/v1/studio/whiteboard/state")
+                        .with(teacherJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "roomId": "java-batch",
+                                  "elementsJson": "[{\\"id\\":\\"1\\",\\"tool\\":\\"pen\\"}]"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.boardName").value("gurukul-1-java-batch"))
+                .andExpect(jsonPath("$.updatedBy").value("ananya"));
+
+        mockMvc.perform(get("/api/v1/studio/whiteboard/state")
+                        .param("roomId", "java-batch")
+                        .with(studentJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.elementsJson").value("[{\"id\":\"1\",\"tool\":\"pen\"}]"));
+
+        // WebRTC video signaling (join, signal, poll, leave)
+        mockMvc.perform(post("/api/v1/studio/video/join")
+                        .with(teacherJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "roomName": "doubt-room", "peerId": "peer-tch" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.peerId").value("peer-tch"));
+
+        mockMvc.perform(post("/api/v1/studio/video/join")
+                        .with(studentJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "roomName": "doubt-room", "peerId": "peer-stu" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.peers[0].peerId").value("peer-tch"));
+
+        mockMvc.perform(post("/api/v1/studio/video/signal")
+                        .with(teacherJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "roomName": "doubt-room",
+                                  "fromPeerId": "peer-tch",
+                                  "toPeerId": "peer-stu",
+                                  "type": "offer",
+                                  "payload": "{\\"sdp\\":\\"v=0\\"}"
+                                }
+                                """))
+                .andExpect(status().isAccepted());
+
+        mockMvc.perform(get("/api/v1/studio/video/signals")
+                        .param("roomName", "doubt-room")
+                        .param("peerId", "peer-stu")
+                        .with(studentJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.signals[0].fromPeerId").value("peer-tch"))
+                .andExpect(jsonPath("$.signals[0].type").value("offer"));
+
+        mockMvc.perform(post("/api/v1/studio/video/leave")
+                        .with(studentJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "roomName": "doubt-room", "peerId": "peer-stu" }
+                                """))
+                .andExpect(status().isNoContent());
     }
 }

@@ -1,9 +1,11 @@
 package com.gurukul.chat;
 
+import com.gurukul.attendance.AttendanceService;
 import com.gurukul.dto.ChatMessageDto;
 import com.gurukul.dto.ChatRoomDto;
 import com.gurukul.dto.ChatRoomType;
 import com.gurukul.dto.ChatSessionDto;
+import com.gurukul.dto.CourseRosterDto;
 import com.gurukul.dto.CreateChatRoomRequest;
 import com.gurukul.dto.SendChatMessageRequest;
 import com.gurukul.notifications.NotificationService;
@@ -33,6 +35,7 @@ public class ChatService {
     private final RocketChatClient rocketChatClient;
     private final SearchService searchService;
     private final NotificationService notificationService;
+    private final AttendanceService attendanceService;
 
     public ChatSessionDto getSession(String userId, String username, String email, boolean isStaff) {
         Optional<String> token = rocketChatClient.createOrGetLoginToken(username, email, username, isStaff);
@@ -179,18 +182,25 @@ public class ChatService {
         }
 
         searchService.indexChatMessage(saved.getMessageId(), companyId, roomId, username, saved.getContent(), saved.getCourseId());
+        String preview = saved.getContent().length() > 80
+                ? saved.getContent().substring(0, 80) + "..."
+                : saved.getContent();
+        Set<String> notifiedIds = new HashSet<>();
+        notifiedIds.add(userId);
         for (String memberId : room.getMemberUserIds()) {
-            if (!memberId.equals(userId)) {
-                notificationService.notifyUser(
-                        companyId,
-                        memberId,
-                        null,
-                        "CHAT_MESSAGE",
-                        "New message in " + room.getName(),
-                        username + ": " + (saved.getContent().length() > 80
-                                ? saved.getContent().substring(0, 80) + "..."
-                                : saved.getContent()),
-                        "/chat");
+            if (notifiedIds.add(memberId)) {
+                notificationService.notifyUserAsync(
+                        companyId, memberId, null, "CHAT_MESSAGE",
+                        "New message in " + room.getName(), username + ": " + preview, "/chat");
+            }
+        }
+        if (room.getRoomType() == ChatRoomType.COURSE_DISCUSSION && StringUtils.hasText(room.getCourseId())) {
+            for (CourseRosterDto member : attendanceService.listRoster(companyId, room.getCourseId())) {
+                if (notifiedIds.add(member.studentUserId())) {
+                    notificationService.notifyUserAsync(
+                            companyId, member.studentUserId(), member.studentUsername(), "COURSE_CHAT",
+                            "New doubt/reply in " + room.getName(), username + ": " + preview, "/courses");
+                }
             }
         }
         return toMessageDto(saved);

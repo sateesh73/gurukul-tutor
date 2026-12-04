@@ -93,9 +93,10 @@ export function CourseNotesPanel({ courseId, courseTitle }: CourseNotesPanelProp
           content,
           courseId,
           courseTitle,
+          visibility: 'PUBLIC',
         })
         setSelectedNote(created)
-        setNotice(`Saved "${created.fullPath}" under folder "${courseTitle}".`)
+        setNotice(`Published "${created.fullPath}" for all students in ${courseTitle}.`)
       }
       await loadCourseNotes()
     } catch (err) {
@@ -185,12 +186,20 @@ export function CourseNotesPanel({ courseId, courseTitle }: CourseNotesPanelProp
             Notes taken here are saved under the <span className="font-mono">{courseTitle}</span> folder in your Notes workspace.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" className="px-2.5 py-1 text-xs" onClick={() => openNote(null)}>
-            + Take Note
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isStaff && (
+            <Button type="button" variant="outline" className="px-2.5 py-1 text-xs" onClick={() => openNote(null)}>
+              + Publish Course Note
+            </Button>
+          )}
+          <Link
+            to={`/studio?roomId=${encodeURIComponent(`course-${courseId}`)}&courseId=${encodeURIComponent(courseId)}`}
+            className="text-xs font-semibold text-brand hover:underline"
+          >
+            Course Whiteboard →
+          </Link>
           <Link to="/notes" className="text-xs font-semibold text-brand hover:underline">
-            Open Notes →
+            Personal Notes →
           </Link>
         </div>
       </div>
@@ -222,17 +231,19 @@ export function CourseNotesPanel({ courseId, courseTitle }: CourseNotesPanelProp
                 <p className="font-semibold text-ink truncate">{n.fileName}</p>
                 <p className="font-mono text-[10px] text-ink-muted truncate">{n.fullPath}</p>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                className="px-2 py-0.5 text-[11px] text-danger"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  void handleDelete(n.noteId)
-                }}
-              >
-                Delete
-              </Button>
+              {isStaff && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="px-2 py-0.5 text-[11px] text-danger"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void handleDelete(n.noteId)
+                  }}
+                >
+                  Delete
+                </Button>
+              )}
             </div>
           ))}
         </div>
@@ -240,7 +251,9 @@ export function CourseNotesPanel({ courseId, courseTitle }: CourseNotesPanelProp
 
       {!loading && notes.length === 0 && !showEditor && (
         <p className="text-xs text-ink-muted">
-          No notes for this course yet. Click &ldquo;+ Take Note&rdquo; while learning.
+          {isStaff
+            ? 'No public notes for this course yet. Click "+ Publish Course Note" to share one with students.'
+            : 'No teacher-shared course notes yet. Your private notes live in Personal Notes.'}
         </p>
       )}
 
@@ -252,6 +265,7 @@ export function CourseNotesPanel({ courseId, courseTitle }: CourseNotesPanelProp
                 label="Note File Name"
                 placeholder="e.g. lecture-1.md"
                 value={fileName}
+                readOnly={!isStaff}
                 onChange={(e) => setFileName(e.target.value)}
                 required
               />
@@ -260,12 +274,14 @@ export function CourseNotesPanel({ courseId, courseTitle }: CourseNotesPanelProp
               <Button type="button" variant="ghost" className="px-2.5 py-1 text-xs" onClick={() => setShowEditor(false)}>
                 Close
               </Button>
-              <Button type="submit" className="px-3 py-1 text-xs" disabled={saving}>
-                {saving ? 'Saving...' : selectedNote ? 'Update Note' : 'Save Note'}
-              </Button>
+              {isStaff && (
+                <Button type="submit" className="px-3 py-1 text-xs" disabled={saving}>
+                  {saving ? 'Saving...' : selectedNote ? 'Update Note' : 'Publish Note'}
+                </Button>
+              )}
             </div>
           </div>
-          <NotesEditor content={content} onChange={setContent} />
+          <NotesEditor content={content} onChange={setContent} readOnly={!isStaff} />
         </form>
       )}
 

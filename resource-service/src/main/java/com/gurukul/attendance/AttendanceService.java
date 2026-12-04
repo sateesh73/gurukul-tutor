@@ -11,6 +11,7 @@ import com.gurukul.dto.DoubtSlotDto;
 import com.gurukul.dto.MarkAttendanceRequest;
 import com.gurukul.dto.MonthlyAttendanceSummaryDto;
 import com.gurukul.dto.NoteDto;
+import com.gurukul.dto.NoteVisibility;
 import com.gurukul.dto.RegisterRosterRequest;
 import com.gurukul.dto.UpsertCalendarEventRequest;
 import com.gurukul.notes.NotesService;
@@ -389,6 +390,16 @@ public class AttendanceService {
                 studentUsername + " booked your " + slot.getSlotDate() + " (" + slot.getStartTime() + ") slot.",
                 "/attendance");
 
+        // Confirm to student
+        notificationService.notifyUserAsync(
+                companyId,
+                studentUserId,
+                studentUsername,
+                "DOUBT_SLOT_CONFIRMED",
+                "1-on-1 Doubt Slot Confirmed",
+                "Confirmed with " + slot.getTeacherUsername() + " on " + slot.getSlotDate() + " (" + slot.getStartTime() + ").",
+                "/attendance");
+
         return toSlotDto(saved);
     }
 
@@ -416,13 +427,13 @@ public class AttendanceService {
                 + (StringUtils.hasText(description) ? "<p>" + description + "</p>" : "<p>Session notes and action items...</p>");
 
         try {
-            return notesService.createNote(userId, companyId, username, new CreateNoteRequest(
-                    null, folder, fileName, initialHtml, courseId, courseTitle));
+            return notesService.createNote(userId, companyId, username, true, new CreateNoteRequest(
+                    null, folder, fileName, initialHtml, courseId, courseTitle, NoteVisibility.PERSONAL));
         } catch (ResponseStatusException ex) {
             if (ex.getStatusCode() == HttpStatus.CONFLICT) {
                 String uniqueFileName = date + "-" + slug + "-" + System.currentTimeMillis() % 10000 + ".md";
-                return notesService.createNote(userId, companyId, username, new CreateNoteRequest(
-                        null, folder, uniqueFileName, initialHtml, courseId, courseTitle));
+                return notesService.createNote(userId, companyId, username, true, new CreateNoteRequest(
+                        null, folder, uniqueFileName, initialHtml, courseId, courseTitle, NoteVisibility.PERSONAL));
             }
             throw ex;
         }

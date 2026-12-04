@@ -5,12 +5,38 @@ export interface WhiteboardSessionDto {
   role: string
 }
 
+export interface WhiteboardStateDto {
+  boardName: string
+  elementsJson: string
+  updatedBy?: string | null
+  updatedAt?: string | null
+}
+
 export interface VideoSessionDto {
   jitsiUrl: string
   roomName: string
   jwt: string
   displayName: string
   moderator: boolean
+}
+
+export interface VideoPeerInfo {
+  peerId: string
+  displayName: string
+  moderator: boolean
+  lastSeenEpoch: number
+}
+
+export interface VideoSignalMessage {
+  fromPeerId: string
+  fromName: string
+  type: 'offer' | 'answer' | 'ice'
+  payload: string
+}
+
+export interface VideoPollResult {
+  signals: VideoSignalMessage[]
+  peers: VideoPeerInfo[]
 }
 
 export interface CodeLanguageDto {

@@ -4,6 +4,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { NotesPage } from './NotesPage'
 import { notesApi } from './notesApi'
 
+vi.mock('../auth/AuthContext', () => ({
+  useAuth: () => ({
+    user: { userId: 'u1', username: 'aarav', roles: ['STUDENT'], companyId: 1 },
+  }),
+}))
+
 describe('NotesPage', () => {
   it('supports VS Code explorer collapse, editor minimise/maximise, folder creation, and saving notes', async () => {
     const folder = {

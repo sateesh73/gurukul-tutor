@@ -101,6 +101,10 @@ resilience4j:
         baseConfig: default
       judge0:
         baseConfig: default
+  timelimiter:
+    instances:
+      judge0:
+        timeoutDuration: 15s
 
 logging:
   pattern:

@@ -118,7 +118,7 @@ services:
       - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
       - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minioadmin123}
       - MINIO_COURSE_BUCKET=${MINIO_COURSE_BUCKET:-gurukul-courses}
-      - JUDGE0_ENABLED=${JUDGE0_ENABLED:-false}
+      - JUDGE0_ENABLED=${JUDGE0_ENABLED:-true}
       - JUDGE0_URL=${JUDGE0_URL:-http://judge0:2358}
       - EUREKA_URI=http://registry-service:8761/eureka
     volumes:
@@ -243,7 +243,7 @@ services:
       - JITSI_PUBLIC_URL=${JITSI_PUBLIC_URL:-https://meet.jit.si}
       - JITSI_APP_ID=${JITSI_APP_ID:-gurukul-tutor}
       - JITSI_APP_SECRET=${JITSI_APP_SECRET:-gurukul-jitsi-jwt-secret-change-me}
-      - JUDGE0_ENABLED=${JUDGE0_ENABLED:-false}
+      - JUDGE0_ENABLED=${JUDGE0_ENABLED:-true}
       - JUDGE0_URL=${JUDGE0_URL:-http://judge0:2358}
     volumes:
       - resource-materials:/app/uploads/materials

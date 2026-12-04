@@ -53,7 +53,7 @@ public class CourseSandboxService {
         factory.setReadTimeout(Duration.ofSeconds(8));
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl)
-                .requestFactory(factory)
+                .requestFactory(new org.springframework.http.client.BufferingClientHttpRequestFactory(factory))
                 .build();
         this.enabled = enabled;
         this.circuitBreakerFactory = circuitBreakerFactory;
@@ -103,7 +103,10 @@ public class CourseSandboxService {
                 .body(Map.of(
                         "language_id", langId,
                         "source_code", req.sourceCode(),
-                        "stdin", req.stdin() != null ? req.stdin() : ""
+                        "stdin", req.stdin() != null ? req.stdin() : "",
+                        "memory_limit", 4096000,
+                        "enable_per_process_and_thread_time_limit", true,
+                        "enable_per_process_and_thread_memory_limit", true
                 ))
                 .retrieve()
                 .body(Map.class);

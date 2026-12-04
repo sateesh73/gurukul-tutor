@@ -4,6 +4,7 @@ import com.gurukul.dto.NotificationDto;
 import com.gurukul.dto.NotificationInboxDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -29,6 +30,12 @@ public class NotificationService {
                 .read(false)
                 .createdAt(Instant.now())
                 .build());
+    }
+
+    @Async
+    public void notifyUserAsync(Long companyId, String recipientUserId, String recipientUsername,
+                                String type, String title, String message, String linkPath) {
+        notifyUser(companyId, recipientUserId, recipientUsername, type, title, message, linkPath);
     }
 
     public NotificationInboxDto getInbox(Long companyId, String userId, String username) {

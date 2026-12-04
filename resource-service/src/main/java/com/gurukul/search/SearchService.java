@@ -3,6 +3,7 @@ package com.gurukul.search;
 import com.gurukul.dto.SearchHitDto;
 import com.gurukul.dto.SearchResponseDto;
 import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -22,6 +23,7 @@ public class SearchService {
 
     private final SearchClient searchClient;
 
+    @Async
     public void indexMaterial(String materialId, Long companyId, String courseId, String courseTitle,
                               String title, String description, String fileName, String extractedText) {
         searchClient.indexDocument(IDX_MATERIALS, Map.of(
@@ -36,10 +38,12 @@ public class SearchService {
         ));
     }
 
+    @Async
     public void deleteMaterial(String materialId) {
         searchClient.deleteDocument(IDX_MATERIALS, materialId);
     }
 
+    @Async
     public void indexNote(String noteId, Long companyId, String userId, String fullPath,
                           String fileName, String content, String courseId, String courseTitle) {
         String plain = content != null ? content.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim() : "";
@@ -55,10 +59,12 @@ public class SearchService {
         ));
     }
 
+    @Async
     public void deleteNote(String noteId) {
         searchClient.deleteDocument(IDX_NOTES, noteId);
     }
 
+    @Async
     public void indexChatMessage(String messageId, Long companyId, String roomId,
                                  String senderUsername, String content, String courseId) {
         searchClient.indexDocument(IDX_CHAT, Map.of(

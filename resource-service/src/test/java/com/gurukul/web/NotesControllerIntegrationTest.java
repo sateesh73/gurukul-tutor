@@ -72,9 +72,13 @@ class NotesControllerIntegrationTest {
 
         mockMvc.perform(get("/api/v1/notes").with(studentTwo))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$[?(@.noteId == '" + noteId + "')]").isEmpty());
 
-        // 4. Create a course-specific note (auto-places under course title folder)
+        var teacherOne = jwt()
+                .jwt(j -> j.subject("teacher-1").claim("preferred_username", "ananya").claim("company_id", 1L))
+                .authorities(new SimpleGrantedAuthority("ROLE_TEACHER"));
+
+        // 4. Students cannot create course-wide or PUBLIC notes (403 Forbidden)
         mockMvc.perform(post("/api/v1/notes")
                         .with(studentOne)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -86,10 +90,52 @@ class NotesControllerIntegrationTest {
                                   "courseTitle": "Java Fundamentals"
                                 }
                                 """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/notes")
+                        .with(studentOne)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fileName": "public-attempt",
+                                  "content": "<p>Attempt</p>",
+                                  "visibility": "PUBLIC"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        // 4b. Teacher creates a PUBLIC course note -> visible to students in that course
+        String teacherNoteResp = mockMvc.perform(post("/api/v1/notes")
+                        .with(teacherOne)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fileName": "streams-cheatsheet",
+                                  "content": "<p>Java Streams API</p>",
+                                  "courseId": "course-101",
+                                  "courseTitle": "Java Fundamentals",
+                                  "visibility": "PUBLIC"
+                                }
+                                """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.fullPath").value("Java Fundamentals/streams-cheatsheet.md"))
                 .andExpect(jsonPath("$.folderPath").value("Java Fundamentals"))
-                .andExpect(jsonPath("$.courseId").value("course-101"));
+                .andExpect(jsonPath("$.courseId").value("course-101"))
+                .andExpect(jsonPath("$.visibility").value("PUBLIC"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String teacherNoteId = JsonPath.read(teacherNoteResp, "$.noteId");
+
+        // StudentTwo can read the teacher's PUBLIC course note, while still unable to see studentOne's PERSONAL note
+        mockMvc.perform(get("/api/v1/notes/" + teacherNoteId).with(studentTwo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.visibility").value("PUBLIC"));
+
+        mockMvc.perform(get("/api/v1/notes").param("courseId", "course-101").with(studentTwo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].noteId").value(teacherNoteId));
 
         // 5. Rename folder online/java -> backend/java and verify note fullPath updates
         mockMvc.perform(put("/api/v1/notes/folders")

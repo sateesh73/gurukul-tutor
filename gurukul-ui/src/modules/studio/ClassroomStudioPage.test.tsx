@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ClassroomStudioPage } from './ClassroomStudioPage'
 import { studioApi } from './studioApi'
@@ -38,15 +39,22 @@ describe('ClassroomStudioPage', () => {
     })
 
     const user = userEvent.setup()
-    render(<ClassroomStudioPage />)
+    render(
+      <MemoryRouter>
+        <ClassroomStudioPage />
+      </MemoryRouter>,
+    )
 
-    // 1. Whiteboard tab
-    expect(await screen.findByTitle('Collaborative Whiteboard')).toBeInTheDocument()
+    // 1. Whiteboard tab (native Gurukul React canvas with Undo/Redo)
+    expect(await screen.findByLabelText('Collaborative Whiteboard')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeInTheDocument()
     expect(screen.getByText('Role: moderator')).toBeInTheDocument()
 
-    // 2. Live Video tab
+    // 2. Live Video tab (native Gurukul Video Room, no Jitsi branding)
     await user.click(screen.getByRole('button', { name: 'Live Video' }))
-    expect(await screen.findByTitle('Jitsi Live Video Class')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Gurukul Live Video Room')).toBeInTheDocument()
+    expect(screen.queryByText(/jitsi/i)).not.toBeInTheDocument()
 
     // 3. Code Sandbox tab
     await user.click(screen.getByRole('button', { name: 'Code Sandbox' }))

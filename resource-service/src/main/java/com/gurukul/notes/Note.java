@@ -1,5 +1,6 @@
 package com.gurukul.notes;
 
+import com.gurukul.dto.NoteVisibility;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -15,6 +16,7 @@ import java.time.Instant;
 @Document(collection = "notes")
 @CompoundIndex(name = "idx_note_user_company_path", def = "{'userId': 1, 'companyId': 1, 'fullPath': 1}", unique = true)
 @CompoundIndex(name = "idx_note_user_company_course", def = "{'userId': 1, 'companyId': 1, 'courseId': 1}")
+@CompoundIndex(name = "idx_note_company_vis_course", def = "{'companyId': 1, 'visibility': 1, 'courseId': 1}")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -54,6 +56,9 @@ class Note {
     private String courseId;
 
     private String courseTitle;
+
+    @Builder.Default
+    private NoteVisibility visibility = NoteVisibility.PERSONAL;
 
     @Builder.Default
     private Instant createdAt = Instant.now();

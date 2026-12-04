@@ -4,6 +4,7 @@ public record UpdateNoteRequest(
         String fullPath,
         String folderPath,
         String fileName,
-        String content
+        String content,
+        NoteVisibility visibility
 ) {
 }

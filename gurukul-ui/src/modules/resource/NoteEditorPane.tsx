@@ -2,6 +2,7 @@ import { memo, type FormEvent } from 'react'
 import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { NotesEditor } from './NotesEditor'
+import type { NoteVisibility } from './types'
 
 interface NoteEditorPaneProps {
   fileName: string
@@ -9,6 +10,9 @@ interface NoteEditorPaneProps {
   fullPath: string
   content: string
   courseTitle?: string | null
+  visibility?: NoteVisibility
+  canChooseVisibility?: boolean
+  readOnly?: boolean
   folderSuggestions: string[]
   isEditingExisting: boolean
   saving: boolean
@@ -18,6 +22,7 @@ interface NoteEditorPaneProps {
   onToggleMaximize: () => void
   onFileNameChange: (value: string) => void
   onFolderPathChange: (value: string) => void
+  onVisibilityChange?: (value: NoteVisibility) => void
   onContentChange: (html: string) => void
   onSave: (e: FormEvent) => void
   onDelete?: () => void
@@ -29,6 +34,9 @@ export const NoteEditorPane = memo(function NoteEditorPane({
   fullPath,
   content,
   courseTitle,
+  visibility = 'PERSONAL',
+  canChooseVisibility = false,
+  readOnly = false,
   folderSuggestions,
   isEditingExisting,
   saving,
@@ -38,6 +46,7 @@ export const NoteEditorPane = memo(function NoteEditorPane({
   onToggleMaximize,
   onFileNameChange,
   onFolderPathChange,
+  onVisibilityChange,
   onContentChange,
   onSave,
   onDelete,
@@ -59,6 +68,7 @@ export const NoteEditorPane = memo(function NoteEditorPane({
           <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[11px] text-ink-muted truncate">
             {breadcrumbs.join(' › ')}
           </span>
+          <Badge tone={visibility === 'PUBLIC' ? 'brand' : 'neutral'}>{visibility}</Badge>
           {courseTitle && <Badge tone="brand">{courseTitle}</Badge>}
         </div>
 
@@ -97,7 +107,7 @@ export const NoteEditorPane = memo(function NoteEditorPane({
       {/* Collapsible Editor Body */}
       {!minimized && (
         <form onSubmit={onSave} className="flex flex-1 flex-col p-4 space-y-3 overflow-y-auto">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className={`grid gap-3 ${canChooseVisibility ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
             <div>
               <label
                 htmlFor="note-file-name"
@@ -110,6 +120,7 @@ export const NoteEditorPane = memo(function NoteEditorPane({
                 type="text"
                 placeholder="e.g. springboot.md"
                 value={fileName}
+                readOnly={readOnly}
                 onChange={(e) => onFileNameChange(e.target.value)}
                 required
                 className="w-full rounded-lg border border-outline-variant bg-surface-low px-3 py-1.5 text-sm text-ink focus:border-brand focus:outline-none"
@@ -129,6 +140,7 @@ export const NoteEditorPane = memo(function NoteEditorPane({
                 placeholder="e.g. online/java"
                 list="note-folder-suggestions"
                 value={folderPath}
+                readOnly={readOnly}
                 onChange={(e) => onFolderPathChange(e.target.value)}
                 className="w-full rounded-lg border border-outline-variant bg-surface-low px-3 py-1.5 text-sm text-ink focus:border-brand focus:outline-none"
               />
@@ -138,19 +150,41 @@ export const NoteEditorPane = memo(function NoteEditorPane({
                 ))}
               </datalist>
             </div>
+
+            {canChooseVisibility && onVisibilityChange && (
+              <div>
+                <label
+                  htmlFor="note-visibility"
+                  className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1"
+                >
+                  Visibility
+                </label>
+                <select
+                  id="note-visibility"
+                  value={visibility}
+                  onChange={(e) => onVisibilityChange(e.target.value as NoteVisibility)}
+                  className="w-full rounded-lg border border-outline-variant bg-surface-low px-3 py-1.5 text-sm text-ink focus:border-brand focus:outline-none"
+                >
+                  <option value="PERSONAL">Personal (Private)</option>
+                  <option value="PUBLIC">Public (Shared)</option>
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="flex-1">
-            <NotesEditor content={content} onChange={onContentChange} />
+            <NotesEditor content={content} onChange={onContentChange} readOnly={readOnly} />
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1">
             <span className="font-mono text-[11px] text-ink-muted truncate">
               DB Path: <strong className="text-ink">{fullPath}</strong>
             </span>
-            <Button type="submit" disabled={saving}>
-              {saving ? 'Saving...' : isEditingExisting ? 'Update Note' : 'Save Note'}
-            </Button>
+            {!readOnly && (
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Saving...' : isEditingExisting ? 'Update Note' : 'Save Note'}
+              </Button>
+            )}
           </div>
         </form>
       )}

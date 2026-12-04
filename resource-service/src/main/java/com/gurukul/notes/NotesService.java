@@ -4,6 +4,7 @@ import com.gurukul.dto.CreateNoteFolderRequest;
 import com.gurukul.dto.CreateNoteRequest;
 import com.gurukul.dto.NoteDto;
 import com.gurukul.dto.NoteFolderDto;
+import com.gurukul.dto.NoteVisibility;
 import com.gurukul.dto.RenameNoteFolderRequest;
 import com.gurukul.dto.UpdateNoteRequest;
 import com.gurukul.search.SearchService;
@@ -11,6 +12,7 @@ import com.gurukul.util.PathValidationUtils;
 import com.gurukul.util.PathValidationUtils.ResolvedNotePath;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
@@ -30,8 +32,8 @@ public class NotesService {
 
     public List<NoteDto> listNotes(String userId, Long companyId, String courseId, String folderPath) {
         List<Note> rows = StringUtils.hasText(courseId)
-                ? noteRepository.findByUserIdAndCompanyIdAndCourseIdOrderByUpdatedAtDesc(userId, companyId, courseId.trim())
-                : noteRepository.findByUserIdAndCompanyIdOrderByUpdatedAtDesc(userId, companyId);
+                ? noteRepository.findAccessibleCourseNotes(companyId, courseId.trim(), userId)
+                : noteRepository.findAccessibleNotes(companyId, userId);
 
         if (StringUtils.hasText(folderPath)) {
             String normalized = PathValidationUtils.normalizeFolderPath(folderPath);
@@ -43,12 +45,24 @@ public class NotesService {
     }
 
     public NoteDto getNote(String userId, Long companyId, String noteId) {
-        Note note = noteRepository.findByNoteIdAndUserIdAndCompanyId(noteId, userId, companyId)
+        Note note = noteRepository.findByNoteIdAndCompanyId(noteId, companyId)
+                .filter(n -> userId.equals(n.getUserId()) || n.getVisibility() == NoteVisibility.PUBLIC)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Note not found"));
         return toDto(note);
     }
 
     public NoteDto createNote(String userId, Long companyId, String username, CreateNoteRequest req) {
+        return createNote(userId, companyId, username, true, req);
+    }
+
+    public NoteDto createNote(String userId, Long companyId, String username, boolean isStaff, CreateNoteRequest req) {
+        NoteVisibility visibility = req.visibility() != null ? req.visibility() : NoteVisibility.PERSONAL;
+        if (!isStaff && visibility == NoteVisibility.PUBLIC) {
+            throw new AccessDeniedException("Only teachers or admins can publish public notes.");
+        }
+        if (!isStaff && StringUtils.hasText(req.courseId())) {
+            throw new AccessDeniedException("Students can only create personal notes; course-wide notes are shared by teachers.");
+        }
         ResolvedNotePath resolved = PathValidationUtils.resolveNotePath(
                 req.fullPath(), req.folderPath(), req.fileName(), req.courseTitle());
 
@@ -70,6 +84,7 @@ public class NotesService {
                 .content(req.content() != null ? req.content() : "")
                 .courseId(StringUtils.hasText(req.courseId()) ? req.courseId().trim() : null)
                 .courseTitle(StringUtils.hasText(req.courseTitle()) ? req.courseTitle().trim() : null)
+                .visibility(isStaff ? visibility : NoteVisibility.PERSONAL)
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
@@ -81,8 +96,16 @@ public class NotesService {
     }
 
     public NoteDto updateNote(String userId, Long companyId, String noteId, UpdateNoteRequest req) {
+        return updateNote(userId, companyId, true, noteId, req);
+    }
+
+    public NoteDto updateNote(String userId, Long companyId, boolean isStaff, String noteId, UpdateNoteRequest req) {
         Note existing = noteRepository.findByNoteIdAndUserIdAndCompanyId(noteId, userId, companyId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Note not found"));
+
+        if (!isStaff && req.visibility() == NoteVisibility.PUBLIC) {
+            throw new AccessDeniedException("Only teachers or admins can publish public notes.");
+        }
 
         if (StringUtils.hasText(req.fullPath()) || StringUtils.hasText(req.fileName()) || req.folderPath() != null) {
             String targetFolder = req.folderPath() != null ? req.folderPath() : existing.getFolderPath();
@@ -104,6 +127,9 @@ public class NotesService {
 
         if (req.content() != null) {
             existing.setContent(req.content());
+        }
+        if (isStaff && req.visibility() != null) {
+            existing.setVisibility(req.visibility());
         }
         existing.setUpdatedAt(Instant.now());
 
@@ -253,6 +279,7 @@ public class NotesService {
                 n.getContent(),
                 n.getCourseId(),
                 n.getCourseTitle(),
+                n.getVisibility() != null ? n.getVisibility() : NoteVisibility.PERSONAL,
                 n.getCreatedAt(),
                 n.getUpdatedAt()
         );
