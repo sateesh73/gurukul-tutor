@@ -88,6 +88,8 @@ check_service() {
   fi
 }
 
+check_service "registry-service" 8761
+check_service "gatway-service" 8080
 check_service "auth-service" 8040
 check_service "course-service" 8041
 check_service "subscription-service" 8042

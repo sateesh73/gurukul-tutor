@@ -47,3 +47,7 @@ logging:
     org.springframework: INFO
     org.hibernate: INFO
     org.testcontainers: INFO
+
+eureka:
+  client:
+    enabled: false

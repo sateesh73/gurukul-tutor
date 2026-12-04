@@ -41,3 +41,7 @@ logging:
     com.gurukul: DEBUG
     org.springframework: INFO
     org.testcontainers: INFO
+
+eureka:
+  client:
+    enabled: false

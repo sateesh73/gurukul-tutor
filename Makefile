@@ -61,6 +61,8 @@ up: infra-up apps-up ## [GLOBAL] Start full stack (infra + all microservices)
 	@echo "---------------------------------------------------------------------"
 	@echo "Stack is running:"
 	@echo "  Keycloak:       http://localhost:8081 (Admin: admin/admin)"
+	@echo "  Registry Service:     http://localhost:8761 (Health: http://localhost:8761/actuator/health)"
+	@echo "  Gateway Service:      http://localhost:8080 (Health: http://localhost:8080/actuator/health)"
 	@echo "  Auth Service:         http://localhost:8040 (Health: http://localhost:8040/actuator/health)"
 	@echo "  Course Service:       http://localhost:8041 (Health: http://localhost:8041/actuator/health)"
 	@echo "  Subscription Service: http://localhost:8042 (Health: http://localhost:8042/actuator/health)"
@@ -112,6 +114,12 @@ ps: ## [GLOBAL] Check status of all containers (infra + applications)
 	@docker compose -f apps/docker-compose.yml ps
 
 health: ## [GLOBAL] Query health endpoints for all services
+	@echo "=== registry-service (8761) ==="
+	@curl -s http://localhost:8761/actuator/health | jq . || curl -i http://localhost:8761/actuator/health
+	@echo ""
+	@echo "=== gatway-service (8080) ==="
+	@curl -s http://localhost:8080/actuator/health | jq . || curl -i http://localhost:8080/actuator/health
+	@echo ""
 	@echo "=== auth-service (8040) ==="
 	@curl -s http://localhost:8040/actuator/health | jq . || curl -i http://localhost:8040/actuator/health
 	@echo ""

@@ -66,3 +66,11 @@ logging:
   level:
     com.gurukul: DEBUG
     org.springframework: INFO
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true

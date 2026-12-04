@@ -1,4 +1,51 @@
 services:
+  registry-service:
+    build:
+      context: ..
+      dockerfile: registry-service/Dockerfile
+    container_name: registry-service
+    ports:
+      - "8761:8761"
+    environment:
+      - SERVER_PORT=8761
+      - EUREKA_HOSTNAME=registry-service
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8761/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - gurukul-net
+
+  gatway-service:
+    build:
+      context: ..
+      dockerfile: gatway-service/Dockerfile
+    container_name: gatway-service
+    ports:
+      - "8080:8080"
+    environment:
+      - SERVER_PORT=8080
+      - EUREKA_URI=http://registry-service:8761/eureka
+      - KEYCLOAK_HOST=keycloak
+      - KEYCLOAK_PORT=8080
+      - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
+      - CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8080
+    depends_on:
+      registry-service:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - gurukul-net
+
   auth-service:
     build:
       context: ..
@@ -27,6 +74,7 @@ services:
       - KEYCLOAK_REALM=gurukul
       - KEYCLOAK_ADMIN_USERNAME=${KEYCLOAK_ADMIN:-admin}
       - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      - EUREKA_URI=http://registry-service:8761/eureka
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8040/actuator/health || exit 1"]
@@ -60,9 +108,11 @@ services:
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
       - COURSE_SERVICE_URL=http://course-service:8041
+      - EUREKA_URI=http://registry-service:8761/eureka
       - SUBSCRIPTION_SERVICE_URL=http://subscription-service:8042
       - MEDIA_UPLOAD_DIR=/app/uploads/courses
       - MEDIA_SIGNING_SECRET=${MEDIA_SIGNING_SECRET:-gurukul-dev-media-signing-secret-change-me}
+      - EUREKA_URI=http://registry-service:8761/eureka
     volumes:
       - course-media:/app/uploads/courses
     restart: unless-stopped
@@ -98,6 +148,7 @@ services:
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
       - COURSE_SERVICE_URL=http://course-service:8041
+      - EUREKA_URI=http://registry-service:8761/eureka
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8042/actuator/health || exit 1"]
@@ -131,6 +182,7 @@ services:
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
       - COURSE_SERVICE_URL=http://course-service:8041
+      - EUREKA_URI=http://registry-service:8761/eureka
       - SUBSCRIPTION_SERVICE_URL=http://subscription-service:8042
     restart: unless-stopped
     healthcheck:

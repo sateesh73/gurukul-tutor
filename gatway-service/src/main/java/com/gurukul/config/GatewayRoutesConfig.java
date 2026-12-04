@@ -1,0 +1,40 @@
+package com.gurukul.config;
+
+import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class GatewayRoutesConfig {
+
+    @Bean
+    public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
+        return builder.routes()
+                .route("auth-service", r -> r
+                        .path("/api/v1/auth/**", "/api/v1/companies/**", "/api/v1/users/**")
+                        .filters(f -> f.circuitBreaker(c -> c
+                                .setName("authServiceCB")
+                                .setFallbackUri("forward:/fallback/auth-service")))
+                        .uri("lb://auth-service"))
+                .route("course-service", r -> r
+                        .path("/api/v1/courses/**")
+                        .filters(f -> f.circuitBreaker(c -> c
+                                .setName("courseServiceCB")
+                                .setFallbackUri("forward:/fallback/course-service")))
+                        .uri("lb://course-service"))
+                .route("subscription-service", r -> r
+                        .path("/api/v1/subscriptions/**")
+                        .filters(f -> f.circuitBreaker(c -> c
+                                .setName("subscriptionServiceCB")
+                                .setFallbackUri("forward:/fallback/subscription-service")))
+                        .uri("lb://subscription-service"))
+                .route("quiz-service", r -> r
+                        .path("/api/v1/quizzes/**")
+                        .filters(f -> f.circuitBreaker(c -> c
+                                .setName("quizServiceCB")
+                                .setFallbackUri("forward:/fallback/quiz-service")))
+                        .uri("lb://quiz-service"))
+                .build();
+    }
+}
