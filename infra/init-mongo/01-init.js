@@ -21,3 +21,10 @@ quizDb.createUser({
   pwd: process.env.QUIZ_MONGO_PASSWORD || "quizpass",
   roles: [{ role: "readWrite", db: "quizdb" }]
 });
+
+const resourceDb = db.getSiblingDB("resourcedb");
+resourceDb.createUser({
+  user: process.env.RESOURCE_MONGO_USER || "resourceuser",
+  pwd: process.env.RESOURCE_MONGO_PASSWORD || "resourcepass",
+  roles: [{ role: "readWrite", db: "resourcedb" }]
+});

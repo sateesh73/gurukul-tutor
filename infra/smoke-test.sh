@@ -39,6 +39,12 @@ else
   fail "quizuser failed to authenticate to quizdb"
 fi
 
+if docker exec gurukul-mongodb mongosh "mongodb://resourceuser:resourcepass@localhost:27017/resourcedb?authSource=resourcedb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
+  ok "resourceuser authenticated to resourcedb"
+else
+  fail "resourceuser failed to authenticate to resourcedb"
+fi
+
 # Cross-DB isolation check
 if docker exec gurukul-mongodb mongosh "mongodb://courseuser:coursepass@localhost:27017/subscriptiondb?authSource=coursedb" --quiet --eval "db.getCollectionNames()" >/dev/null 2>&1; then
   fail "courseuser should NOT have access to subscriptiondb"
@@ -94,6 +100,7 @@ check_service "auth-service" 8040
 check_service "course-service" 8041
 check_service "subscription-service" 8042
 check_service "quiz-service" 8043
+check_service "resource-service" 8044
 
 if ui_body=$(curl -sf "http://localhost:3000/health" 2>/dev/null) && echo "$ui_body" | grep -q '"status":"UP"'; then
   ok "gurukul-ui is UP on :3000"

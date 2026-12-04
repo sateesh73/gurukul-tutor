@@ -35,6 +35,12 @@ public class GatewayRoutesConfig {
                                 .setName("quizServiceCB")
                                 .setFallbackUri("forward:/fallback/quiz-service")))
                         .uri("lb://quiz-service"))
+                .route("resource-service", r -> r
+                        .path("/api/v1/resources/**")
+                        .filters(f -> f.circuitBreaker(c -> c
+                                .setName("resourceServiceCB")
+                                .setFallbackUri("forward:/fallback/resource-service")))
+                        .uri("lb://resource-service"))
                 .build();
     }
 }

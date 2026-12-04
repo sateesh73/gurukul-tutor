@@ -67,6 +67,7 @@ up: infra-up apps-up ## [GLOBAL] Start full stack (infra + all microservices)
 	@echo "  Course Service:       http://localhost:8041 (Health: http://localhost:8041/actuator/health)"
 	@echo "  Subscription Service: http://localhost:8042 (Health: http://localhost:8042/actuator/health)"
 	@echo "  Quiz Service:         http://localhost:8043 (Health: http://localhost:8043/actuator/health)"
+	@echo "  Resource Service:     http://localhost:8044 (Health: http://localhost:8044/actuator/health)"
 	@echo "  Gurukul UI:           http://localhost:3000 (Health: http://localhost:3000/health)"
 	@echo "---------------------------------------------------------------------"
 
@@ -131,6 +132,9 @@ health: ## [GLOBAL] Query health endpoints for all services
 	@echo ""
 	@echo "=== quiz-service (8043) ==="
 	@curl -s http://localhost:8043/actuator/health | jq . || curl -i http://localhost:8043/actuator/health
+	@echo ""
+	@echo "=== resource-service (8044) ==="
+	@curl -s http://localhost:8044/actuator/health | jq . || curl -i http://localhost:8044/actuator/health
 	@echo ""
 	@echo "=== gurukul-ui (3000) ==="
 	@curl -s http://localhost:3000/health | jq . || curl -i http://localhost:3000/health

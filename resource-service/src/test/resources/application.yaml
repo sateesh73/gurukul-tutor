@@ -1,0 +1,14 @@
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8081/realms/gurukul/protocol/openid-connect/certs
+
+eureka:
+  client:
+    enabled: false
+
+app:
+  subscription:
+    enforcement-enabled: false

@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -59,6 +60,39 @@ class ProductServiceImpl implements ProductService {
 
         Product saved = productRepository.save(product);
         log.info("[AUDIT] Product updated: code={}, monthlyPrice={}, active={}", saved.getProductCode(), saved.getMonthlyPrice(), saved.isActive());
+        return toDto(saved);
+    }
+
+    @Override
+    public ProductDto upsertFromResource(String productCode, String name, String description, BigDecimal price, boolean active) {
+        String code = productCode.trim().toUpperCase();
+        LocalDateTime now = LocalDateTime.now();
+        Product product = productRepository.findByProductCodeIgnoreCase(code)
+                .map(existing -> {
+                    existing.setName(name.trim());
+                    if (description != null && !description.isBlank()) {
+                        existing.setDescription(description);
+                    }
+                    if (price != null) {
+                        existing.setMonthlyPrice(price);
+                    }
+                    existing.setActive(active);
+                    existing.setUpdatedAt(now);
+                    return existing;
+                })
+                .orElseGet(() -> Product.builder()
+                        .productCode(code)
+                        .name(name.trim())
+                        .description(description != null ? description : "Resource tool product")
+                        .monthlyPrice(price != null ? price : BigDecimal.ZERO)
+                        .active(active)
+                        .createdAt(now)
+                        .updatedAt(now)
+                        .build());
+
+        Product saved = productRepository.save(product);
+        log.info("[SYNC] Resource product synced: code={}, monthlyPrice={}, active={}",
+                saved.getProductCode(), saved.getMonthlyPrice(), saved.isActive());
         return toDto(saved);
     }
 

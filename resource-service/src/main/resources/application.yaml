@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: resource-service
+  mongodb:
+    uri: mongodb://${MONGO_USER:resourceuser}:${MONGO_PASS:resourcepass}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DB:resourcedb}?authSource=${MONGO_AUTH_DB:resourcedb}
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/gurukul}
+          jwk-set-uri: http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8081}/realms/${KEYCLOAK_REALM:gurukul}/protocol/openid-connect/certs
+
+server:
+  port: ${SERVER_PORT:8044}
+
+app:
+  subscription:
+    base-url: ${SUBSCRIPTION_SERVICE_URL:http://localhost:8042}
+    enforcement-enabled: ${SUBSCRIPTION_ENFORCEMENT_ENABLED:true}
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      base-path: "/actuator"
+      exposure:
+        include: "health,info,metrics"
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  pattern:
+    level: "%5p [corrId=%X{correlationId:-none}]"
+  level:
+    com.gurukul: DEBUG
+    org.springframework: INFO

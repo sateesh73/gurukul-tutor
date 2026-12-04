@@ -32,7 +32,8 @@ class GatewayRoutesAndCorrelationTest {
                 "auth-service",
                 "course-service",
                 "subscription-service",
-                "quiz-service"
+                "quiz-service",
+                "resource-service"
         );
     }
 
