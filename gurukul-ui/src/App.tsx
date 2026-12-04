@@ -7,6 +7,7 @@ import { LoginPage } from './modules/auth/LoginPage'
 import { ProtectedRoute } from './modules/auth/ProtectedRoute'
 import { SignUpPage } from './modules/auth/SignUpPage'
 import { AttendancePage } from './modules/attendance/AttendancePage'
+import { ChatPage } from './modules/chat/ChatPage'
 import { CoursesPage } from './modules/course/CoursesPage'
 import { QuizzesPage } from './modules/quiz/QuizzesPage'
 import { NotesPage } from './modules/resource/NotesPage'
@@ -51,6 +52,7 @@ export function App() {
               <Route path="/quizzes" element={<QuizzesPage />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/attendance" element={<AttendancePage />} />
+              <Route path="/chat" element={<ChatPage />} />
               <Route path="/subscriptions" element={<SubscriptionsPage />} />
             </Route>
 

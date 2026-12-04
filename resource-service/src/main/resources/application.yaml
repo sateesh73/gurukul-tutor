@@ -20,6 +20,12 @@ app:
   subscription:
     base-url: ${SUBSCRIPTION_SERVICE_URL:http://localhost:8042}
     enforcement-enabled: ${SUBSCRIPTION_ENFORCEMENT_ENABLED:true}
+  rocketchat:
+    enabled: ${ROCKETCHAT_ENABLED:false}
+    base-url: ${ROCKETCHAT_BASE_URL:http://localhost:3001}
+    public-url: ${ROCKETCHAT_PUBLIC_URL:http://localhost:3001}
+    admin-user-id: ${ROCKETCHAT_ADMIN_USER_ID:}
+    admin-token: ${ROCKETCHAT_ADMIN_TOKEN:}
 
 eureka:
   client:
@@ -60,6 +66,8 @@ resilience4j:
           - org.springframework.web.client.HttpClientErrorException$Forbidden
     instances:
       subscription-service:
+        baseConfig: default
+      rocketchat:
         baseConfig: default
 
 logging:

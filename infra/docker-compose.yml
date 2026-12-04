@@ -96,6 +96,25 @@ services:
     networks:
       - gurukul-net
 
+  rocketchat:
+    image: registry.rocket.chat/rocketchat/rocket.chat:latest
+    container_name: gurukul-rocketchat
+    profiles: ["rocketchat"]
+    restart: unless-stopped
+    environment:
+      PORT: "3001"
+      ROOT_URL: ${ROCKETCHAT_ROOT_URL:-http://localhost:3001}
+      MONGO_URL: mongodb://${MONGO_INITDB_ROOT_USERNAME:-mongoadmin}:${MONGO_INITDB_ROOT_PASSWORD:-mongopass}@mongodb:27017/rocketchat?authSource=admin&replicaSet=${MONGO_REPLICA_SET:-rs0}
+      MONGO_OPLOG_URL: mongodb://${MONGO_INITDB_ROOT_USERNAME:-mongoadmin}:${MONGO_INITDB_ROOT_PASSWORD:-mongopass}@mongodb:27017/local?authSource=admin&replicaSet=${MONGO_REPLICA_SET:-rs0}
+      DEPLOY_METHOD: docker
+    ports:
+      - "${ROCKETCHAT_PORT:-3001}:3001"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - gurukul-net
+
 volumes:
   postgres-data:
   mongo-data:

@@ -9,6 +9,7 @@ import { useAuth } from '../auth/AuthContext'
 import { quizApi } from '../quiz/quizApi'
 import type { QuizSummaryDto } from '../quiz/types'
 import { attendanceApi } from '../attendance/attendanceApi'
+import { CourseChatPanel } from '../chat/CourseChatPanel'
 import { CourseNotesPanel } from '../resource/CourseNotesPanel'
 import type { SubscriptionPackage } from '../subscription/types'
 import { courseApi } from './courseApi'
@@ -852,6 +853,12 @@ export function CoursesPage() {
 
                 {/* Course Notes Section */}
                 <CourseNotesPanel
+                  courseId={selectedCourse.courseId}
+                  courseTitle={selectedCourse.name}
+                />
+
+                {/* Course Comments & Doubt Chat */}
+                <CourseChatPanel
                   courseId={selectedCourse.courseId}
                   courseTitle={selectedCourse.name}
                 />
