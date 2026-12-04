@@ -37,6 +37,13 @@ class ChatControllerIntegrationTest {
                 .jwt(j -> j.subject("stu-2").claim("preferred_username", "rohan").claim("company_id", 1L))
                 .authorities(new SimpleGrantedAuthority("ROLE_STUDENT"));
 
+        // 0. Verify Rocket.Chat SSO session from Testcontainer
+        mockMvc.perform(get("/api/v1/chat/session").with(studentOne))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rocketChatEnabled").value(true))
+                .andExpect(jsonPath("$.loginToken").value("rc-token-aarav"))
+                .andExpect(jsonPath("$.username").value("aarav"));
+
         // 1. Course discussion room: student asks doubt, teacher answers
         String courseRoomResp = mockMvc.perform(post("/api/v1/chat/rooms/course")
                         .param("courseId", "course-spring-1")
@@ -44,11 +51,23 @@ class ChatControllerIntegrationTest {
                         .with(studentOne))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.roomType").value("COURSE_DISCUSSION"))
+                .andExpect(jsonPath("$.rocketChatRoomId").isNotEmpty())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
 
         String courseRoomId = JsonPath.read(courseRoomResp, "$.roomId");
+
+        // Validation error handled cleanly by GlobalExceptionHandler
+        mockMvc.perform(post("/api/v1/chat/rooms/" + courseRoomId + "/messages")
+                        .with(studentOne)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "content": "" }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors.content").isNotEmpty());
 
         mockMvc.perform(post("/api/v1/chat/rooms/" + courseRoomId + "/messages")
                         .with(studentOne)

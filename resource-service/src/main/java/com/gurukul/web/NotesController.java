@@ -7,13 +7,13 @@ import com.gurukul.dto.NoteFolderDto;
 import com.gurukul.dto.RenameNoteFolderRequest;
 import com.gurukul.dto.UpdateNoteRequest;
 import com.gurukul.notes.NotesService;
+import com.gurukul.security.RequestContext;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -31,7 +31,11 @@ public class NotesController {
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
             @RequestParam(required = false) String courseId,
             @RequestParam(required = false) String folderPath) {
-        return notesService.listNotes(resolveUserId(jwt), resolveCompanyId(jwt, companyContext), courseId, folderPath);
+        return notesService.listNotes(
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                courseId,
+                folderPath);
     }
 
     @GetMapping("/{noteId}")
@@ -39,7 +43,10 @@ public class NotesController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
             @PathVariable String noteId) {
-        return notesService.getNote(resolveUserId(jwt), resolveCompanyId(jwt, companyContext), noteId);
+        return notesService.getNote(
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                noteId);
     }
 
     @PostMapping
@@ -47,10 +54,11 @@ public class NotesController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
             @Valid @RequestBody CreateNoteRequest request) {
-        String username = jwt != null && StringUtils.hasText(jwt.getClaimAsString("preferred_username"))
-                ? jwt.getClaimAsString("preferred_username")
-                : resolveUserId(jwt);
-        NoteDto created = notesService.createNote(resolveUserId(jwt), resolveCompanyId(jwt, companyContext), username, request);
+        NoteDto created = notesService.createNote(
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                RequestContext.resolveUsername(jwt),
+                request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -60,7 +68,11 @@ public class NotesController {
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
             @PathVariable String noteId,
             @Valid @RequestBody UpdateNoteRequest request) {
-        return notesService.updateNote(resolveUserId(jwt), resolveCompanyId(jwt, companyContext), noteId, request);
+        return notesService.updateNote(
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                noteId,
+                request);
     }
 
     @DeleteMapping("/{noteId}")
@@ -69,14 +81,19 @@ public class NotesController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
             @PathVariable String noteId) {
-        notesService.deleteNote(resolveUserId(jwt), resolveCompanyId(jwt, companyContext), noteId);
+        notesService.deleteNote(
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                noteId);
     }
 
     @GetMapping("/folders")
     public List<NoteFolderDto> listFolders(
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext) {
-        return notesService.listFolders(resolveUserId(jwt), resolveCompanyId(jwt, companyContext));
+        return notesService.listFolders(
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveCompanyId(jwt, companyContext));
     }
 
     @PostMapping("/folders")
@@ -84,7 +101,10 @@ public class NotesController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
             @Valid @RequestBody CreateNoteFolderRequest request) {
-        NoteFolderDto created = notesService.createFolder(resolveUserId(jwt), resolveCompanyId(jwt, companyContext), request);
+        NoteFolderDto created = notesService.createFolder(
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -93,7 +113,10 @@ public class NotesController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
             @Valid @RequestBody RenameNoteFolderRequest request) {
-        return notesService.renameFolder(resolveUserId(jwt), resolveCompanyId(jwt, companyContext), request);
+        return notesService.renameFolder(
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                request);
     }
 
     @DeleteMapping("/folders")
@@ -102,35 +125,9 @@ public class NotesController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
             @RequestParam String folderPath) {
-        notesService.deleteFolder(resolveUserId(jwt), resolveCompanyId(jwt, companyContext), folderPath);
-    }
-
-    private String resolveUserId(Jwt jwt) {
-        if (jwt != null) {
-            if (StringUtils.hasText(jwt.getSubject())) {
-                return jwt.getSubject().trim();
-            }
-            String userId = jwt.getClaimAsString("user_id");
-            if (StringUtils.hasText(userId)) {
-                return userId.trim();
-            }
-            String username = jwt.getClaimAsString("preferred_username");
-            if (StringUtils.hasText(username)) {
-                return username.trim();
-            }
-        }
-        return "anonymous";
-    }
-
-    private Long resolveCompanyId(Jwt jwt, String companyContext) {
-        if (StringUtils.hasText(companyContext)) {
-            return Long.parseLong(companyContext.trim());
-        }
-        if (jwt != null) {
-            Object claim = jwt.getClaim("company_id");
-            if (claim instanceof Number n) return n.longValue();
-            if (claim instanceof String s && StringUtils.hasText(s)) return Long.parseLong(s.trim());
-        }
-        return 1L;
+        notesService.deleteFolder(
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                folderPath);
     }
 }

@@ -6,7 +6,10 @@ import com.gurukul.dto.ChatRoomType;
 import com.gurukul.dto.ChatSessionDto;
 import com.gurukul.dto.CreateChatRoomRequest;
 import com.gurukul.dto.SendChatMessageRequest;
+import com.gurukul.util.CorrelationUtils;
+import com.gurukul.util.SlugUtils;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -18,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChatService {
@@ -38,9 +42,8 @@ public class ChatService {
     }
 
     public List<ChatRoomDto> listRooms(Long companyId, String userId, String username) {
-        return roomRepository.findByCompanyIdOrderByUpdatedAtDesc(companyId)
+        return roomRepository.findAccessibleRooms(companyId, userId, username)
                 .stream()
-                .filter(room -> canAccessRoom(room, userId, username))
                 .map(this::toRoomDto)
                 .toList();
     }
@@ -99,9 +102,10 @@ public class ChatService {
             }
         }
 
-        String rcSlug = "grp-" + companyId + "-" + req.name().trim().toLowerCase()
-                .replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+        String rcSlug = "grp-" + companyId + "-" + SlugUtils.toSlug(req.name(), "study-group");
         Optional<String> rcRoomId = rocketChatClient.createPrivateGroup(rcSlug, List.copyOf(memberUsernames));
+        log.info("[corrId={}] CHAT_ROOM_CREATED roomType={} name='{}' companyId={} rocketSynced={}",
+                CorrelationUtils.currentOrNone(), type, req.name().trim(), companyId, rcRoomId.isPresent());
 
         Instant now = Instant.now();
         ChatRoom created = roomRepository.save(ChatRoom.builder()

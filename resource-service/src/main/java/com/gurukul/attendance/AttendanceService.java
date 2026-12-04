@@ -12,7 +12,10 @@ import com.gurukul.dto.NoteDto;
 import com.gurukul.dto.RegisterRosterRequest;
 import com.gurukul.dto.UpsertCalendarEventRequest;
 import com.gurukul.notes.NotesService;
+import com.gurukul.util.CorrelationUtils;
+import com.gurukul.util.SlugUtils;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -26,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AttendanceService {
@@ -89,34 +93,70 @@ public class AttendanceService {
     public List<AttendanceRecordDto> markAttendance(Long companyId, String teacherUsername, MarkAttendanceRequest req) {
         String courseId = req.courseId().trim();
         Instant now = Instant.now();
-        List<AttendanceRecordDto> saved = new ArrayList<>();
+
+        Map<String, CourseRosterMember> rosterByUser = new LinkedHashMap<>();
+        for (CourseRosterMember m : rosterRepository.findByCompanyIdAndCourseIdOrderByStudentUsernameAsc(companyId, courseId)) {
+            rosterByUser.put(m.getStudentUserId(), m);
+        }
+
+        Map<String, AttendanceRecord> existingByUser = new LinkedHashMap<>();
+        for (AttendanceRecord r : attendanceRepository
+                .findByCompanyIdAndCourseIdAndSessionDateOrderByStudentUsernameAsc(companyId, courseId, req.sessionDate())) {
+            existingByUser.put(r.getStudentUserId(), r);
+        }
+
+        List<CourseRosterMember> newRosterMembers = new ArrayList<>();
+        List<AttendanceRecord> recordsToSave = new ArrayList<>();
+        String trimmedTitle = StringUtils.hasText(req.courseTitle()) ? req.courseTitle().trim() : null;
 
         for (MarkAttendanceRequest.StudentAttendanceEntry entry : req.entries()) {
-            // Ensure student is in roster
-            registerStudent(companyId, entry.studentUserId(), entry.studentUsername(),
-                    new RegisterRosterRequest(courseId, req.courseTitle(), entry.studentUserId(), entry.studentUsername(), "ATTENDANCE"));
+            String studentUserId = entry.studentUserId().trim();
+            String studentUsername = entry.studentUsername().trim();
 
-            AttendanceRecord record = attendanceRepository
-                    .findByCompanyIdAndCourseIdAndSessionDateAndStudentUserId(
-                            companyId, courseId, req.sessionDate(), entry.studentUserId().trim())
-                    .orElseGet(() -> AttendanceRecord.builder()
+            if (!rosterByUser.containsKey(studentUserId)) {
+                CourseRosterMember newMember = CourseRosterMember.builder()
+                        .companyId(companyId)
+                        .courseId(courseId)
+                        .courseTitle(trimmedTitle)
+                        .studentUserId(studentUserId)
+                        .studentUsername(studentUsername)
+                        .enrolledVia("ATTENDANCE")
+                        .enrolledAt(now)
+                        .build();
+                rosterByUser.put(studentUserId, newMember);
+                newRosterMembers.add(newMember);
+            }
+
+            AttendanceRecord record = existingByUser.getOrDefault(
+                    studentUserId,
+                    AttendanceRecord.builder()
                             .companyId(companyId)
                             .courseId(courseId)
                             .sessionDate(req.sessionDate())
-                            .studentUserId(entry.studentUserId().trim())
+                            .studentUserId(studentUserId)
                             .createdAt(now)
                             .build());
 
-            record.setCourseTitle(StringUtils.hasText(req.courseTitle()) ? req.courseTitle().trim() : record.getCourseTitle());
+            if (trimmedTitle != null) {
+                record.setCourseTitle(trimmedTitle);
+            }
             record.setMode(req.mode());
-            record.setStudentUsername(entry.studentUsername().trim());
+            record.setStudentUsername(studentUsername);
             record.setStatus(entry.status());
             record.setMarkedBy(teacherUsername);
             record.setRemarks(entry.remarks());
             record.setUpdatedAt(now);
-
-            saved.add(toRecordDto(attendanceRepository.save(record)));
+            recordsToSave.add(record);
         }
+
+        if (!newRosterMembers.isEmpty()) {
+            rosterRepository.saveAll(newRosterMembers);
+        }
+        List<AttendanceRecordDto> saved = attendanceRepository.saveAll(recordsToSave).stream()
+                .map(this::toRecordDto)
+                .toList();
+        log.info("[corrId={}] ATTENDANCE_MARKED courseId={} date={} mode={} count={} by={}",
+                CorrelationUtils.currentOrNone(), courseId, req.sessionDate(), req.mode(), saved.size(), teacherUsername);
         return saved;
     }
 
@@ -288,8 +328,7 @@ public class AttendanceService {
                                        String title, LocalDate date,
                                        String courseId, String courseTitle, String description) {
         String folder = StringUtils.hasText(courseTitle) ? courseTitle.trim() : "Calendar";
-        String slug = title.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
-        if (slug.isEmpty()) slug = "session";
+        String slug = SlugUtils.toSlug(title, "session");
         String fileName = date + "-" + slug + ".md";
         String initialHtml = "<h2>" + title + "</h2><p><strong>Date:</strong> " + date + "</p>"
                 + (StringUtils.hasText(description) ? "<p>" + description + "</p>" : "<p>Session notes and action items...</p>");

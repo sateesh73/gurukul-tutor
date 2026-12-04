@@ -1,5 +1,7 @@
 package com.gurukul.chat;
 
+import com.gurukul.util.CorrelationUtils;
+import com.gurukul.util.SlugUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -109,8 +111,7 @@ class RocketChatClient {
             return Optional.empty();
         }
         return runWithBreaker(() -> {
-            String slug = groupName.toLowerCase().replaceAll("[^a-z0-9-]+", "-").replaceAll("^-|-$", "");
-            if (slug.isEmpty()) slug = "study-group";
+            String slug = SlugUtils.toSlug(groupName, "study-group");
             @SuppressWarnings("unchecked")
             Map<String, Object> resp = restClient.post()
                     .uri("/groups.create")
@@ -148,18 +149,19 @@ class RocketChatClient {
     }
 
     private <T> Optional<T> runWithBreaker(java.util.function.Supplier<Optional<T>> call, String op) {
+        String corrId = CorrelationUtils.currentOrNone();
         if (circuitBreakerFactory == null) {
             try {
                 return call.get();
             } catch (Exception ex) {
-                log.warn("Rocket.Chat {} unavailable: {}", op, ex.getMessage());
+                log.warn("[corrId={}] ROCKETCHAT_UNAVAILABLE op={} reason={}", corrId, op, ex.getMessage());
                 return Optional.empty();
             }
         }
         return circuitBreakerFactory.create("rocketchat").run(
                 call::get,
                 throwable -> {
-                    log.warn("Rocket.Chat circuit fallback for {}: {}", op, throwable.getMessage());
+                    log.warn("[corrId={}] ROCKETCHAT_CIRCUIT_FALLBACK op={} reason={}", corrId, op, throwable.getMessage());
                     return Optional.empty();
                 }
         );

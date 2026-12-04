@@ -6,6 +6,8 @@ import com.gurukul.dto.NoteDto;
 import com.gurukul.dto.NoteFolderDto;
 import com.gurukul.dto.RenameNoteFolderRequest;
 import com.gurukul.dto.UpdateNoteRequest;
+import com.gurukul.util.PathValidationUtils;
+import com.gurukul.util.PathValidationUtils.ResolvedNotePath;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -14,10 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -32,9 +32,9 @@ public class NotesService {
                 : noteRepository.findByUserIdAndCompanyIdOrderByUpdatedAtDesc(userId, companyId);
 
         if (StringUtils.hasText(folderPath)) {
-            String normalized = normalizeFolderPath(folderPath);
+            String normalized = PathValidationUtils.normalizeFolderPath(folderPath);
             rows = rows.stream()
-                    .filter(n -> n.getFolderPath().equals(normalized) || n.getFolderPath().startsWith(normalized + "/"))
+                    .filter(n -> PathValidationUtils.isExactOrDescendant(n.getFolderPath(), normalized))
                     .toList();
         }
         return rows.stream().map(this::toDto).toList();
@@ -47,7 +47,8 @@ public class NotesService {
     }
 
     public NoteDto createNote(String userId, Long companyId, String username, CreateNoteRequest req) {
-        ResolvedPath resolved = resolveNotePath(req.fullPath(), req.folderPath(), req.fileName(), req.courseTitle());
+        ResolvedNotePath resolved = PathValidationUtils.resolveNotePath(
+                req.fullPath(), req.folderPath(), req.fileName(), req.courseTitle());
 
         Optional<Note> duplicate = noteRepository.findByUserIdAndCompanyIdAndFullPath(userId, companyId, resolved.fullPath());
         if (duplicate.isPresent()) {
@@ -81,7 +82,8 @@ public class NotesService {
         if (StringUtils.hasText(req.fullPath()) || StringUtils.hasText(req.fileName()) || req.folderPath() != null) {
             String targetFolder = req.folderPath() != null ? req.folderPath() : existing.getFolderPath();
             String targetFile = StringUtils.hasText(req.fileName()) ? req.fileName() : existing.getFileName();
-            ResolvedPath resolved = resolveNotePath(req.fullPath(), targetFolder, targetFile, existing.getCourseTitle());
+            ResolvedNotePath resolved = PathValidationUtils.resolveNotePath(
+                    req.fullPath(), targetFolder, targetFile, existing.getCourseTitle());
 
             noteRepository.findByUserIdAndCompanyIdAndFullPath(userId, companyId, resolved.fullPath())
                     .filter(other -> !other.getNoteId().equals(noteId))
@@ -117,7 +119,7 @@ public class NotesService {
     }
 
     public NoteFolderDto createFolder(String userId, Long companyId, CreateNoteFolderRequest req) {
-        String normalized = normalizeFolderPath(req.folderPath());
+        String normalized = PathValidationUtils.normalizeFolderPath(req.folderPath());
         if (!StringUtils.hasText(normalized)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Folder path cannot be empty");
         }
@@ -142,8 +144,8 @@ public class NotesService {
     }
 
     public List<NoteFolderDto> renameFolder(String userId, Long companyId, RenameNoteFolderRequest req) {
-        String oldPath = normalizeFolderPath(req.oldPath());
-        String newPath = normalizeFolderPath(req.newPath());
+        String oldPath = PathValidationUtils.normalizeFolderPath(req.oldPath());
+        String newPath = PathValidationUtils.normalizeFolderPath(req.newPath());
         if (!StringUtils.hasText(oldPath) || !StringUtils.hasText(newPath)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Folder paths cannot be empty");
         }
@@ -158,8 +160,8 @@ public class NotesService {
         List<NoteFolder> allFolders = folderRepository.findByUserIdAndCompanyIdOrderByFolderPathAsc(userId, companyId);
         List<NoteFolder> toUpdateFolders = new ArrayList<>();
         for (NoteFolder folder : allFolders) {
-            if (isExactOrDescendant(folder.getFolderPath(), oldPath)) {
-                String updatedPath = replacePrefix(folder.getFolderPath(), oldPath, newPath);
+            if (PathValidationUtils.isExactOrDescendant(folder.getFolderPath(), oldPath)) {
+                String updatedPath = PathValidationUtils.replacePrefix(folder.getFolderPath(), oldPath, newPath);
                 folder.setFolderPath(updatedPath);
                 folder.setUpdatedAt(now);
                 toUpdateFolders.add(folder);
@@ -174,8 +176,8 @@ public class NotesService {
         List<Note> allNotes = noteRepository.findByUserIdAndCompanyIdOrderByUpdatedAtDesc(userId, companyId);
         List<Note> toUpdateNotes = new ArrayList<>();
         for (Note note : allNotes) {
-            if (isExactOrDescendant(note.getFolderPath(), oldPath)) {
-                String updatedFolder = replacePrefix(note.getFolderPath(), oldPath, newPath);
+            if (PathValidationUtils.isExactOrDescendant(note.getFolderPath(), oldPath)) {
+                String updatedFolder = PathValidationUtils.replacePrefix(note.getFolderPath(), oldPath, newPath);
                 note.setFolderPath(updatedFolder);
                 note.setFullPath(updatedFolder + "/" + note.getFileName());
                 note.setUpdatedAt(now);
@@ -190,14 +192,14 @@ public class NotesService {
     }
 
     public void deleteFolder(String userId, Long companyId, String folderPath) {
-        String normalized = normalizeFolderPath(folderPath);
+        String normalized = PathValidationUtils.normalizeFolderPath(folderPath);
         if (!StringUtils.hasText(normalized)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Folder path cannot be empty");
         }
 
         List<NoteFolder> matchingFolders = folderRepository.findByUserIdAndCompanyIdOrderByFolderPathAsc(userId, companyId)
                 .stream()
-                .filter(f -> isExactOrDescendant(f.getFolderPath(), normalized))
+                .filter(f -> PathValidationUtils.isExactOrDescendant(f.getFolderPath(), normalized))
                 .toList();
         if (!matchingFolders.isEmpty()) {
             folderRepository.deleteAll(matchingFolders);
@@ -205,7 +207,7 @@ public class NotesService {
 
         List<Note> matchingNotes = noteRepository.findByUserIdAndCompanyIdOrderByUpdatedAtDesc(userId, companyId)
                 .stream()
-                .filter(n -> isExactOrDescendant(n.getFolderPath(), normalized))
+                .filter(n -> PathValidationUtils.isExactOrDescendant(n.getFolderPath(), normalized))
                 .toList();
         if (!matchingNotes.isEmpty()) {
             noteRepository.deleteAll(matchingNotes);
@@ -228,79 +230,6 @@ public class NotesService {
                     .updatedAt(now)
                     .build());
         }
-    }
-
-    private ResolvedPath resolveNotePath(String fullPath, String folderPath, String fileName, String courseTitle) {
-        String resolvedFolder;
-        String resolvedFile;
-
-        if (StringUtils.hasText(fullPath)) {
-            String sanitized = fullPath.replace('\\', '/').trim();
-            int lastSlash = sanitized.lastIndexOf('/');
-            if (lastSlash >= 0) {
-                resolvedFolder = normalizeFolderPath(sanitized.substring(0, lastSlash));
-                resolvedFile = normalizeFileName(sanitized.substring(lastSlash + 1));
-            } else {
-                resolvedFolder = StringUtils.hasText(folderPath)
-                        ? normalizeFolderPath(folderPath)
-                        : normalizeFolderPath(courseTitle);
-                resolvedFile = normalizeFileName(sanitized);
-            }
-        } else {
-            resolvedFolder = StringUtils.hasText(folderPath)
-                    ? normalizeFolderPath(folderPath)
-                    : normalizeFolderPath(courseTitle);
-            resolvedFile = normalizeFileName(fileName);
-        }
-
-        String resolvedFullPath = resolvedFolder.isEmpty() ? resolvedFile : resolvedFolder + "/" + resolvedFile;
-        return new ResolvedPath(resolvedFolder, resolvedFile, resolvedFullPath);
-    }
-
-    private String normalizeFolderPath(String raw) {
-        if (!StringUtils.hasText(raw)) {
-            return "";
-        }
-        String cleaned = raw.replace('\\', '/').trim();
-        List<String> segments = Arrays.stream(cleaned.split("/"))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .collect(Collectors.toList());
-        for (String seg : segments) {
-            if (".".equals(seg) || "..".equals(seg)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid folder segment: " + seg);
-            }
-        }
-        return String.join("/", segments);
-    }
-
-    private String normalizeFileName(String raw) {
-        if (!StringUtils.hasText(raw)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Note file name is required");
-        }
-        String cleaned = raw.replace('\\', '/').trim();
-        int lastSlash = cleaned.lastIndexOf('/');
-        if (lastSlash >= 0) {
-            cleaned = cleaned.substring(lastSlash + 1).trim();
-        }
-        if (!StringUtils.hasText(cleaned) || ".".equals(cleaned) || "..".equals(cleaned)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid note file name");
-        }
-        if (!cleaned.toLowerCase().endsWith(".md")) {
-            cleaned = cleaned + ".md";
-        }
-        return cleaned;
-    }
-
-    private boolean isExactOrDescendant(String path, String prefix) {
-        return path.equals(prefix) || path.startsWith(prefix + "/");
-    }
-
-    private String replacePrefix(String path, String oldPrefix, String newPrefix) {
-        if (path.equals(oldPrefix)) {
-            return newPrefix;
-        }
-        return newPrefix + path.substring(oldPrefix.length());
     }
 
     private NoteDto toDto(Note n) {
@@ -331,8 +260,5 @@ public class NotesService {
                 f.getCreatedAt(),
                 f.getUpdatedAt()
         );
-    }
-
-    private record ResolvedPath(String folderPath, String fileName, String fullPath) {
     }
 }
