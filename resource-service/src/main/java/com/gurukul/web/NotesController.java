@@ -1,20 +1,27 @@
 package com.gurukul.web;
 
+import com.gurukul.dto.CourseMaterialDto;
 import com.gurukul.dto.CreateNoteFolderRequest;
 import com.gurukul.dto.CreateNoteRequest;
 import com.gurukul.dto.NoteDto;
 import com.gurukul.dto.NoteFolderDto;
 import com.gurukul.dto.RenameNoteFolderRequest;
 import com.gurukul.dto.UpdateNoteRequest;
+import com.gurukul.notes.CourseMaterialService;
 import com.gurukul.notes.NotesService;
 import com.gurukul.security.RequestContext;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -24,6 +31,7 @@ import java.util.List;
 public class NotesController {
 
     private final NotesService notesService;
+    private final CourseMaterialService materialService;
 
     @GetMapping
     public List<NoteDto> listNotes(
@@ -129,5 +137,61 @@ public class NotesController {
                 RequestContext.resolveUserId(jwt),
                 RequestContext.resolveCompanyId(jwt, companyContext),
                 folderPath);
+    }
+
+    // -------------------------------------------------------------------------
+    // Teacher-Shared Course Materials (PDF, Markdown, Handouts)
+    // -------------------------------------------------------------------------
+
+    @GetMapping("/materials")
+    public List<CourseMaterialDto> listMaterials(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @RequestParam(required = false) String courseId) {
+        return materialService.listMaterials(RequestContext.resolveCompanyId(jwt, companyContext), courseId);
+    }
+
+    @PostMapping(value = "/materials", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<CourseMaterialDto> uploadMaterial(
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication auth,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @RequestHeader(value = "X-Access-Context", required = false) String accessContext,
+            @RequestParam String courseId,
+            @RequestParam(required = false) String courseTitle,
+            @RequestParam(required = false) String title,
+            @RequestParam(required = false) String description,
+            @RequestPart("file") MultipartFile file) {
+        RequestContext.requireStaff(auth, accessContext, "Only teachers or admins can upload course study materials.");
+        CourseMaterialDto uploaded = materialService.uploadMaterial(
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveUsername(jwt),
+                courseId, courseTitle, title, description, file);
+        return ResponseEntity.status(HttpStatus.CREATED).body(uploaded);
+    }
+
+    @GetMapping("/materials/{materialId}/download")
+    public ResponseEntity<Resource> downloadMaterial(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @PathVariable String materialId) {
+        var dl = materialService.loadMaterial(RequestContext.resolveCompanyId(jwt, companyContext), materialId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(dl.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dl.fileName() + "\"")
+                .body(dl.resource());
+    }
+
+    @DeleteMapping("/materials/{materialId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteMaterial(
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication auth,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @RequestHeader(value = "X-Access-Context", required = false) String accessContext,
+            @PathVariable String materialId) {
+        RequestContext.requireStaff(auth, accessContext, "Only teachers or admins can delete course study materials.");
+        materialService.deleteMaterial(RequestContext.resolveCompanyId(jwt, companyContext), materialId);
     }
 }

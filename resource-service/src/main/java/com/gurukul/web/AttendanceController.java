@@ -4,6 +4,8 @@ import com.gurukul.attendance.AttendanceService;
 import com.gurukul.dto.AttendanceRecordDto;
 import com.gurukul.dto.CalendarEventDto;
 import com.gurukul.dto.CourseRosterDto;
+import com.gurukul.dto.CreateDoubtSlotRequest;
+import com.gurukul.dto.DoubtSlotDto;
 import com.gurukul.dto.MarkAttendanceRequest;
 import com.gurukul.dto.MonthlyAttendanceSummaryDto;
 import com.gurukul.dto.RegisterRosterRequest;
@@ -160,5 +162,44 @@ public class AttendanceController {
                 RequestContext.resolveUserId(jwt),
                 RequestContext.resolveCompanyId(jwt, companyContext),
                 eventId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 1-on-1 Doubt Slot Endpoints
+    // -------------------------------------------------------------------------
+
+    @GetMapping("/slots")
+    public List<DoubtSlotDto> listDoubtSlots(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext) {
+        return attendanceService.listDoubtSlots(RequestContext.resolveCompanyId(jwt, companyContext));
+    }
+
+    @PostMapping("/slots")
+    public ResponseEntity<DoubtSlotDto> createDoubtSlot(
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication auth,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @RequestHeader(value = "X-Access-Context", required = false) String accessContext,
+            @Valid @RequestBody CreateDoubtSlotRequest request) {
+        RequestContext.requireStaff(auth, accessContext, "Only teachers or admins can publish 1-on-1 doubt slots.");
+        DoubtSlotDto created = attendanceService.createDoubtSlot(
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveUsername(jwt),
+                request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PostMapping("/slots/{slotId}/book")
+    public DoubtSlotDto bookDoubtSlot(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @PathVariable String slotId) {
+        return attendanceService.bookDoubtSlot(
+                RequestContext.resolveCompanyId(jwt, companyContext),
+                RequestContext.resolveUserId(jwt),
+                RequestContext.resolveUsername(jwt),
+                slotId);
     }
 }

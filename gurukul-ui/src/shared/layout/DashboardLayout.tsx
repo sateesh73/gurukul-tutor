@@ -3,6 +3,10 @@ import { NavLink, Outlet, useNavigate } from 'react-router'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { SearchableDropdown, type DropdownOption } from '../components/SearchableDropdown'
+import { NotificationBell } from '../../modules/notifications/NotificationBell'
+import { CommandPalette } from '../components/CommandPalette'
+import { GuidedTour } from '../components/GuidedTour'
+import { PomodoroTimer } from '../components/PomodoroTimer'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { authApi } from '../../modules/auth/authApi'
 import { useAuth } from '../../modules/auth/AuthContext'
@@ -183,6 +187,11 @@ export function DashboardLayout() {
       visible: true,
     },
     {
+      to: '/studio',
+      label: 'Classroom Studio',
+      visible: true,
+    },
+    {
       to: '/subscriptions',
       label: 'Products & Plans',
       visible: true,
@@ -285,7 +294,11 @@ export function DashboardLayout() {
                 minWidthClass="min-w-[180px]"
               />
             )}
+            <CommandPalette />
+            <PomodoroTimer />
+            <GuidedTour />
             <ThemeToggle />
+            <NotificationBell />
             {user && (
               <div className="flex items-center gap-2 border-l border-outline-variant/60 pl-2.5">
                 {user.canSwitchContext ? (

@@ -1,10 +1,12 @@
 import { apiClient } from '../../shared/api/apiClient'
 import type {
+  CourseMaterialDto,
   CreateNoteFolderRequest,
   CreateNoteRequest,
   NoteDto,
   NoteFolderDto,
   RenameNoteFolderRequest,
+  SearchResponseDto,
   UpdateNoteRequest,
 } from './types'
 
@@ -43,4 +45,37 @@ export const notesApi = {
 
   deleteFolder: (folderPath: string) =>
     apiClient.delete<void>(`/api/v1/notes/folders?folderPath=${encodeURIComponent(folderPath)}`),
+
+  getMaterials: (courseId?: string) => {
+    const qs = courseId ? `?courseId=${encodeURIComponent(courseId)}` : ''
+    return apiClient.get<CourseMaterialDto[]>(`/api/v1/notes/materials${qs}`)
+  },
+
+  uploadMaterial: (data: {
+    courseId: string
+    courseTitle?: string
+    title?: string
+    description?: string
+    file: File
+  }) => {
+    const formData = new FormData()
+    formData.append('courseId', data.courseId)
+    if (data.courseTitle) formData.append('courseTitle', data.courseTitle)
+    if (data.title) formData.append('title', data.title)
+    if (data.description) formData.append('description', data.description)
+    formData.append('file', data.file)
+    return apiClient.post<CourseMaterialDto>('/api/v1/notes/materials', formData)
+  },
+
+  downloadMaterial: (materialId: string) =>
+    apiClient.downloadBlob(`/api/v1/notes/materials/${encodeURIComponent(materialId)}/download`),
+
+  deleteMaterial: (materialId: string) =>
+    apiClient.delete<void>(`/api/v1/notes/materials/${encodeURIComponent(materialId)}`),
+
+  search: (q: string, courseId?: string) => {
+    const query = new URLSearchParams({ q })
+    if (courseId) query.set('courseId', courseId)
+    return apiClient.get<SearchResponseDto>(`/api/v1/search?${query.toString()}`)
+  },
 }

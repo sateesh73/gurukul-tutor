@@ -6,6 +6,8 @@ import com.gurukul.dto.ChatRoomType;
 import com.gurukul.dto.ChatSessionDto;
 import com.gurukul.dto.CreateChatRoomRequest;
 import com.gurukul.dto.SendChatMessageRequest;
+import com.gurukul.notifications.NotificationService;
+import com.gurukul.search.SearchService;
 import com.gurukul.util.CorrelationUtils;
 import com.gurukul.util.SlugUtils;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +31,8 @@ public class ChatService {
     private final ChatRoomRepository roomRepository;
     private final ChatMessageRepository messageRepository;
     private final RocketChatClient rocketChatClient;
+    private final SearchService searchService;
+    private final NotificationService notificationService;
 
     public ChatSessionDto getSession(String userId, String username, String email, boolean isStaff) {
         Optional<String> token = rocketChatClient.createOrGetLoginToken(username, email, username, isStaff);
@@ -174,6 +178,21 @@ public class ChatService {
             rocketChatClient.postMessage(room.getRocketChatRoomId(), "[" + username + "] " + req.content().trim());
         }
 
+        searchService.indexChatMessage(saved.getMessageId(), companyId, roomId, username, saved.getContent(), saved.getCourseId());
+        for (String memberId : room.getMemberUserIds()) {
+            if (!memberId.equals(userId)) {
+                notificationService.notifyUser(
+                        companyId,
+                        memberId,
+                        null,
+                        "CHAT_MESSAGE",
+                        "New message in " + room.getName(),
+                        username + ": " + (saved.getContent().length() > 80
+                                ? saved.getContent().substring(0, 80) + "..."
+                                : saved.getContent()),
+                        "/chat");
+            }
+        }
         return toMessageDto(saved);
     }
 

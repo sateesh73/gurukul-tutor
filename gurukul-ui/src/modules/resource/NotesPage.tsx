@@ -5,7 +5,7 @@ import { Button } from '../../shared/components/Button'
 import { FileExplorer, type ExplorerFileItem } from '../../shared/components/FileExplorer'
 import { NoteEditorPane } from './NoteEditorPane'
 import { notesApi } from './notesApi'
-import type { NoteDto, NoteFolderDto } from './types'
+import type { CourseMaterialDto, NoteDto, NoteFolderDto, SearchHitDto } from './types'
 
 const DEFAULT_NOTE_HTML =
   '<h2>Untitled Note</h2><p>Write lecture notes, formulas, or key takeaways here...</p>'
@@ -13,6 +13,10 @@ const DEFAULT_NOTE_HTML =
 export function NotesPage() {
   const [notes, setNotes] = useState<NoteDto[]>([])
   const [folders, setFolders] = useState<NoteFolderDto[]>([])
+  const [materials, setMaterials] = useState<CourseMaterialDto[]>([])
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchEngine, setSearchEngine] = useState<string>('')
+  const [searchHits, setSearchHits] = useState<SearchHitDto[]>([])
   const [selectedFolder, setSelectedFolder] = useState<string>('')
   const [selectedNote, setSelectedNote] = useState<NoteDto | null>(null)
 
@@ -49,18 +53,36 @@ export function NotesPage() {
     setLoading(true)
     setError(null)
     try {
-      const [noteList, folderList] = await Promise.all([
+      const [noteList, folderList, matList] = await Promise.all([
         notesApi.getNotes(),
         notesApi.getFolders(),
+        notesApi.getMaterials().catch(() => []),
       ])
       setNotes(noteList)
       setFolders(folderList)
+      setMaterials(matList)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load notes workspace')
     } finally {
       setLoading(false)
     }
   }, [])
+
+  const handleGlobalSearch = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!searchQuery.trim()) {
+      setSearchHits([])
+      setSearchEngine('')
+      return
+    }
+    try {
+      const res = await notesApi.search(searchQuery.trim())
+      setSearchHits(res.hits)
+      setSearchEngine(res.engine)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Search failed')
+    }
+  }
 
   useEffect(() => {
     void loadWorkspace()
@@ -236,6 +258,64 @@ export function NotesPage() {
         </div>
       )}
 
+      {/* Instant Search across Personal Notes, Teacher PDFs/Handouts, & Doubt Threads */}
+      <form onSubmit={handleGlobalSearch} className="flex flex-wrap items-center gap-2 rounded-xl border border-outline-variant/60 bg-surface-lowest p-3">
+        <input
+          type="search"
+          placeholder="Search notes, teacher PDFs/Markdown handouts, and course doubts..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="flex-1 min-w-[220px] rounded-lg border border-outline-variant bg-surface-low px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+        />
+        <Button type="submit" variant="outline" className="text-xs">
+          Search
+        </Button>
+        {searchEngine && (
+          <Badge tone="neutral">{searchEngine}</Badge>
+        )}
+      </form>
+
+      {searchHits.length > 0 && (
+        <div className="rounded-xl border border-outline-variant/60 bg-surface-lowest p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-xs font-semibold text-ink">
+              Search Results ({searchHits.length})
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchHits([])
+                setSearchQuery('')
+              }}
+              className="text-xs text-ink-muted hover:text-ink cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {searchHits.map((hit) => (
+              <div
+                key={`${hit.type}-${hit.id}`}
+                onClick={() => {
+                  if (hit.type === 'NOTE') {
+                    const found = noteById.get(hit.id)
+                    if (found) populateEditor(found)
+                  }
+                }}
+                className="rounded-lg border border-outline-variant/50 bg-surface-low p-2.5 text-xs cursor-pointer hover:bg-surface-container"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-ink truncate">{hit.title}</span>
+                  <Badge tone="brand">{hit.type}</Badge>
+                </div>
+                <p className="font-mono text-[10px] text-ink-muted truncate">{hit.subtitle}</p>
+                {hit.snippet && <p className="mt-1 text-[11px] text-ink-muted line-clamp-2">{hit.snippet}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* VS Code-style 2-Pane Layout: Collapsible File Explorer + Minimisable/Maximisable Editor */}
       <div className="flex flex-col lg:flex-row gap-3 items-stretch">
         <div className={explorerCollapsed ? 'lg:w-10 shrink-0' : 'lg:w-72 shrink-0'}>
@@ -293,6 +373,46 @@ export function NotesPage() {
           />
         </div>
       </div>
+
+      {/* Teacher-Shared Course Handouts & PDFs */}
+      {materials.length > 0 && (
+        <div className="rounded-xl border border-outline-variant/60 bg-surface-lowest p-4 space-y-2.5">
+          <h2 className="font-display text-sm font-bold text-ink">
+            Teacher-Shared Course Materials ({materials.length})
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {materials.map((m) => (
+              <div
+                key={m.materialId}
+                className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant/50 bg-surface-low px-3 py-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink truncate">📎 {m.title}</p>
+                  <p className="font-mono text-[10px] text-ink-muted truncate">
+                    {m.courseTitle || m.courseId} · {m.fileName}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="px-2 py-1 text-[11px] shrink-0"
+                  onClick={async () => {
+                    const blob = await notesApi.downloadMaterial(m.materialId)
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = m.fileName
+                    a.click()
+                    URL.revokeObjectURL(url)
+                  }}
+                >
+                  Download
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

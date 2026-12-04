@@ -20,12 +20,36 @@ app:
   subscription:
     base-url: ${SUBSCRIPTION_SERVICE_URL:http://localhost:8042}
     enforcement-enabled: ${SUBSCRIPTION_ENFORCEMENT_ENABLED:true}
+  course:
+    base-url: ${COURSE_SERVICE_URL:http://localhost:8041}
   rocketchat:
     enabled: ${ROCKETCHAT_ENABLED:false}
     base-url: ${ROCKETCHAT_BASE_URL:http://localhost:3001}
     public-url: ${ROCKETCHAT_PUBLIC_URL:http://localhost:3001}
     admin-user-id: ${ROCKETCHAT_ADMIN_USER_ID:}
     admin-token: ${ROCKETCHAT_ADMIN_TOKEN:}
+  materials:
+    upload-dir: ${MATERIALS_UPLOAD_DIR:./uploads/materials}
+  meilisearch:
+    enabled: ${MEILISEARCH_ENABLED:false}
+    base-url: ${MEILISEARCH_URL:http://localhost:7700}
+    api-key: ${MEILISEARCH_API_KEY:}
+  minio:
+    enabled: ${MINIO_ENABLED:false}
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MINIO_SECRET_KEY:minioadmin123}
+    bucket: ${MINIO_BUCKET:gurukul-materials}
+  wbo:
+    public-url: ${WBO_PUBLIC_URL:http://localhost:8085}
+    auth-secret: ${WBO_AUTH_SECRET:gurukul-wbo-secret-key-change-me}
+  jitsi:
+    public-url: ${JITSI_PUBLIC_URL:https://meet.jit.si}
+    app-id: ${JITSI_APP_ID:gurukul-tutor}
+    app-secret: ${JITSI_APP_SECRET:gurukul-jitsi-jwt-secret-change-me}
+  judge0:
+    enabled: ${JUDGE0_ENABLED:false}
+    base-url: ${JUDGE0_URL:http://localhost:2358}
 
 eureka:
   client:
@@ -67,7 +91,15 @@ resilience4j:
     instances:
       subscription-service:
         baseConfig: default
+      course-service:
+        baseConfig: default
       rocketchat:
+        baseConfig: default
+      meilisearch:
+        baseConfig: default
+      minio:
+        baseConfig: default
+      judge0:
         baseConfig: default
 
 logging:

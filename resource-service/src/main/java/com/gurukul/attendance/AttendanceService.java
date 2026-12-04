@@ -5,13 +5,16 @@ import com.gurukul.dto.AttendanceRecordDto;
 import com.gurukul.dto.AttendanceStatus;
 import com.gurukul.dto.CalendarEventDto;
 import com.gurukul.dto.CourseRosterDto;
+import com.gurukul.dto.CreateDoubtSlotRequest;
 import com.gurukul.dto.CreateNoteRequest;
+import com.gurukul.dto.DoubtSlotDto;
 import com.gurukul.dto.MarkAttendanceRequest;
 import com.gurukul.dto.MonthlyAttendanceSummaryDto;
 import com.gurukul.dto.NoteDto;
 import com.gurukul.dto.RegisterRosterRequest;
 import com.gurukul.dto.UpsertCalendarEventRequest;
 import com.gurukul.notes.NotesService;
+import com.gurukul.notifications.NotificationService;
 import com.gurukul.util.CorrelationUtils;
 import com.gurukul.util.SlugUtils;
 import lombok.RequiredArgsConstructor;
@@ -37,7 +40,9 @@ public class AttendanceService {
     private final CourseRosterRepository rosterRepository;
     private final AttendanceRecordRepository attendanceRepository;
     private final CalendarEventRepository calendarRepository;
+    private final DoubtSlotRepository doubtSlotRepository;
     private final NotesService notesService;
+    private final NotificationService notificationService;
 
     // -------------------------------------------------------------------------
     // Course Roster Management
@@ -316,6 +321,83 @@ public class AttendanceService {
         existing.setLinkedNotePath(createdNote.fullPath());
         existing.setUpdatedAt(Instant.now());
         return toEventDto(calendarRepository.save(existing));
+    }
+
+    // -------------------------------------------------------------------------
+    // 1-on-1 Doubt Slot Booking (Integrated with Calendar & Notifications)
+    // -------------------------------------------------------------------------
+
+    public List<DoubtSlotDto> listDoubtSlots(Long companyId) {
+        return doubtSlotRepository.findByCompanyIdOrderBySlotDateAscStartTimeAsc(companyId)
+                .stream()
+                .map(this::toSlotDto)
+                .toList();
+    }
+
+    public DoubtSlotDto createDoubtSlot(Long companyId, String teacherUserId, String teacherUsername, CreateDoubtSlotRequest req) {
+        String room = "doubt-" + companyId + "-" + SlugUtils.toSlug(teacherUsername, "teacher") + "-" + System.currentTimeMillis() % 10000;
+        DoubtSlot saved = doubtSlotRepository.save(DoubtSlot.builder()
+                .companyId(companyId)
+                .teacherUserId(teacherUserId)
+                .teacherUsername(teacherUsername)
+                .courseId(StringUtils.hasText(req.courseId()) ? req.courseId().trim() : null)
+                .courseTitle(StringUtils.hasText(req.courseTitle()) ? req.courseTitle().trim() : null)
+                .slotDate(req.slotDate())
+                .startTime(req.startTime().trim())
+                .endTime(req.endTime().trim())
+                .topic(StringUtils.hasText(req.topic()) ? req.topic().trim() : "1-on-1 Doubt Session")
+                .status("AVAILABLE")
+                .meetingRoom(room)
+                .createdAt(Instant.now())
+                .build());
+        return toSlotDto(saved);
+    }
+
+    public DoubtSlotDto bookDoubtSlot(Long companyId, String studentUserId, String studentUsername, String slotId) {
+        DoubtSlot slot = doubtSlotRepository.findBySlotIdAndCompanyId(slotId, companyId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Doubt slot not found"));
+        if (!"AVAILABLE".equals(slot.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This doubt slot is already booked");
+        }
+        slot.setStatus("BOOKED");
+        slot.setBookedByUserId(studentUserId);
+        slot.setBookedByUsername(studentUsername);
+        DoubtSlot saved = doubtSlotRepository.save(slot);
+
+        String title = "1-on-1 Doubt: " + (slot.getTopic() != null ? slot.getTopic() : "Office Hours");
+        String desc = "Teacher: " + slot.getTeacherUsername() + " | Student: " + studentUsername + " | Studio Room: " + slot.getMeetingRoom();
+
+        // Add to student's calendar (with linked note)
+        createCalendarEvent(studentUserId, companyId, studentUsername, new UpsertCalendarEventRequest(
+                title, desc, slot.getSlotDate(), slot.getStartTime(), slot.getEndTime(),
+                "DOUBT_SLOT", AttendanceMode.ONLINE, slot.getCourseId(), slot.getCourseTitle(),
+                null, null, true));
+
+        // Add to teacher's calendar
+        createCalendarEvent(slot.getTeacherUserId(), companyId, slot.getTeacherUsername(), new UpsertCalendarEventRequest(
+                title + " (" + studentUsername + ")", desc, slot.getSlotDate(), slot.getStartTime(), slot.getEndTime(),
+                "DOUBT_SLOT", AttendanceMode.ONLINE, slot.getCourseId(), slot.getCourseTitle(),
+                null, null, false));
+
+        // Notify teacher
+        notificationService.notifyUser(
+                companyId,
+                slot.getTeacherUserId(),
+                slot.getTeacherUsername(),
+                "DOUBT_SLOT_BOOKED",
+                "New 1-on-1 Doubt Slot Booked",
+                studentUsername + " booked your " + slot.getSlotDate() + " (" + slot.getStartTime() + ") slot.",
+                "/attendance");
+
+        return toSlotDto(saved);
+    }
+
+    private DoubtSlotDto toSlotDto(DoubtSlot s) {
+        return new DoubtSlotDto(
+                s.getSlotId(), s.getCompanyId(), s.getTeacherUserId(), s.getTeacherUsername(),
+                s.getCourseId(), s.getCourseTitle(), s.getSlotDate(), s.getStartTime(), s.getEndTime(),
+                s.getTopic(), s.getStatus(), s.getBookedByUserId(), s.getBookedByUsername(),
+                s.getMeetingRoom(), s.getCreatedAt());
     }
 
     public void deleteCalendarEvent(String userId, Long companyId, String eventId) {

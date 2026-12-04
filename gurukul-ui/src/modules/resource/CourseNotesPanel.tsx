@@ -5,9 +5,10 @@ import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { Card } from '../../shared/components/Card'
 import { Input } from '../../shared/components/Input'
+import { useAuth } from '../auth/AuthContext'
 import { NotesEditor } from './NotesEditor'
 import { notesApi } from './notesApi'
-import type { NoteDto } from './types'
+import type { CourseMaterialDto, NoteDto } from './types'
 
 interface CourseNotesPanelProps {
   courseId: string
@@ -15,7 +16,14 @@ interface CourseNotesPanelProps {
 }
 
 export function CourseNotesPanel({ courseId, courseTitle }: CourseNotesPanelProps) {
+  const { user } = useAuth()
+  const isStaff = Boolean(user && user.accessLevel <= 3)
   const [notes, setNotes] = useState<NoteDto[]>([])
+  const [materials, setMaterials] = useState<CourseMaterialDto[]>([])
+  const [matTitle, setMatTitle] = useState('')
+  const [matDesc, setMatDesc] = useState('')
+  const [matFile, setMatFile] = useState<File | null>(null)
+  const [uploadingMat, setUploadingMat] = useState(false)
   const [selectedNote, setSelectedNote] = useState<NoteDto | null>(null)
   const [fileName, setFileName] = useState('')
   const [content, setContent] = useState('<p></p>')
@@ -29,8 +37,12 @@ export function CourseNotesPanel({ courseId, courseTitle }: CourseNotesPanelProp
     setLoading(true)
     setError(null)
     try {
-      const list = await notesApi.getNotes({ courseId })
+      const [list, matList] = await Promise.all([
+        notesApi.getNotes({ courseId }),
+        notesApi.getMaterials(courseId).catch(() => []),
+      ])
       setNotes(list)
+      setMaterials(matList)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load course notes')
     } finally {
@@ -90,6 +102,58 @@ export function CourseNotesPanel({ courseId, courseTitle }: CourseNotesPanelProp
       setError(err instanceof ApiError ? err.message : 'Failed to save course note')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleUploadMaterial = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!matFile) return
+    setUploadingMat(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const uploaded = await notesApi.uploadMaterial({
+        courseId,
+        courseTitle,
+        title: matTitle.trim() || matFile.name,
+        description: matDesc.trim(),
+        file: matFile,
+      })
+      setMatTitle('')
+      setMatDesc('')
+      setMatFile(null)
+      setNotice(`Shared "${uploaded.title}" (${uploaded.fileName}) with students.`)
+      await loadCourseNotes()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to upload course material')
+    } finally {
+      setUploadingMat(false)
+    }
+  }
+
+  const handleDownloadMaterial = async (mat: CourseMaterialDto) => {
+    setError(null)
+    try {
+      const blob = await notesApi.downloadMaterial(mat.materialId)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = mat.fileName
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to download material')
+    }
+  }
+
+  const handleDeleteMaterial = async (materialId: string) => {
+    setError(null)
+    try {
+      await notesApi.deleteMaterial(materialId)
+      setNotice('Material removed.')
+      await loadCourseNotes()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to delete material')
     }
   }
 
@@ -204,6 +268,86 @@ export function CourseNotesPanel({ courseId, courseTitle }: CourseNotesPanelProp
           <NotesEditor content={content} onChange={setContent} />
         </form>
       )}
+
+      {/* Teacher-Shared Course Materials (PDF, Markdown, Handouts) */}
+      <div className="pt-3 border-t border-outline-variant/50 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h4 className="font-display text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            Teacher Study Materials &amp; Handouts ({materials.length})
+          </h4>
+        </div>
+
+        {isStaff && (
+          <form onSubmit={handleUploadMaterial} className="grid gap-2 sm:grid-cols-4 items-end rounded-xl border border-outline-variant/60 bg-surface-low p-3">
+            <Input
+              label="Material Title"
+              placeholder="e.g. Week 1 Slides (PDF/MD)"
+              value={matTitle}
+              onChange={(e) => setMatTitle(e.target.value)}
+            />
+            <Input
+              label="Description"
+              placeholder="Optional summary"
+              value={matDesc}
+              onChange={(e) => setMatDesc(e.target.value)}
+            />
+            <div>
+              <label className="block text-xs font-semibold text-ink-muted mb-1">File (PDF / MD / Any)</label>
+              <input
+                type="file"
+                onChange={(e) => setMatFile(e.target.files?.[0] || null)}
+                required
+                className="w-full text-xs text-ink file:mr-2 file:rounded-md file:border-0 file:bg-brand-container file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-white"
+              />
+            </div>
+            <Button type="submit" disabled={uploadingMat || !matFile}>
+              {uploadingMat ? 'Uploading...' : 'Share Material'}
+            </Button>
+          </form>
+        )}
+
+        {materials.length > 0 ? (
+          <div className="space-y-1.5">
+            {materials.map((m) => (
+              <div
+                key={m.materialId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-outline-variant/50 bg-surface-low px-3 py-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink truncate">📎 {m.title}</p>
+                  <p className="font-mono text-[10px] text-ink-muted truncate">
+                    {m.fileName} · {(m.fileSize / 1024).toFixed(1)} KB · shared by {m.uploadedByUsername}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="px-2.5 py-1 text-[11px]"
+                    onClick={() => handleDownloadMaterial(m)}
+                  >
+                    Download
+                  </Button>
+                  {isStaff && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="px-2 py-1 text-[11px] text-danger"
+                      onClick={() => handleDeleteMaterial(m.materialId)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-ink-muted">
+            No teacher-shared PDFs or handouts for this course yet.
+          </p>
+        )}
+      </div>
     </Card>
   )
 }

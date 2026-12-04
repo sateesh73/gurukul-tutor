@@ -83,3 +83,34 @@ export interface RenameNoteFolderRequest {
   oldPath: string
   newPath: string
 }
+
+export interface CourseMaterialDto {
+  materialId: string
+  companyId: number
+  courseId: string
+  courseTitle?: string | null
+  title: string
+  description?: string | null
+  fileName: string
+  contentType: string
+  fileSize: number
+  uploadedByUserId: string
+  uploadedByUsername: string
+  createdAt: string
+}
+
+export interface SearchHitDto {
+  id: string
+  type: 'MATERIAL' | 'NOTE' | 'CHAT'
+  title: string
+  subtitle: string
+  snippet: string
+  courseId: string
+  courseTitle: string
+}
+
+export interface SearchResponseDto {
+  query: string
+  engine: string
+  hits: SearchHitDto[]
+}

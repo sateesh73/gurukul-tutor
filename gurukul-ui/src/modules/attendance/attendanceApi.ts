@@ -3,6 +3,8 @@ import type {
   AttendanceRecordDto,
   CalendarEventDto,
   CourseRosterDto,
+  CreateDoubtSlotRequest,
+  DoubtSlotDto,
   MarkAttendanceRequest,
   MonthlyAttendanceSummaryDto,
   UpsertCalendarEventRequest,
@@ -61,4 +63,12 @@ export const attendanceApi = {
 
   deleteCalendarEvent: (eventId: string) =>
     apiClient.delete<void>(`/api/v1/attendance/calendar/${encodeURIComponent(eventId)}`),
+
+  getDoubtSlots: () => apiClient.get<DoubtSlotDto[]>('/api/v1/attendance/slots'),
+
+  createDoubtSlot: (req: CreateDoubtSlotRequest) =>
+    apiClient.post<DoubtSlotDto>('/api/v1/attendance/slots', req),
+
+  bookDoubtSlot: (slotId: string) =>
+    apiClient.post<DoubtSlotDto>(`/api/v1/attendance/slots/${encodeURIComponent(slotId)}/book`, {}),
 }

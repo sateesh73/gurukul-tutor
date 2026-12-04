@@ -11,6 +11,7 @@ import { ChatPage } from './modules/chat/ChatPage'
 import { CoursesPage } from './modules/course/CoursesPage'
 import { QuizzesPage } from './modules/quiz/QuizzesPage'
 import { NotesPage } from './modules/resource/NotesPage'
+import { ClassroomStudioPage } from './modules/studio/ClassroomStudioPage'
 import { SubscriptionsPage } from './modules/subscription/SubscriptionsPage'
 import { DashboardLayout } from './shared/layout/DashboardLayout'
 import { ThemeProvider } from './shared/theme/ThemeProvider'
@@ -53,6 +54,7 @@ export function App() {
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/attendance" element={<AttendancePage />} />
               <Route path="/chat" element={<ChatPage />} />
+              <Route path="/studio" element={<ClassroomStudioPage />} />
               <Route path="/subscriptions" element={<SubscriptionsPage />} />
             </Route>
 

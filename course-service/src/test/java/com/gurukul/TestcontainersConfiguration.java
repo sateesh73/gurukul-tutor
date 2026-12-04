@@ -26,6 +26,31 @@ public class TestcontainersConfiguration {
     }
 
     @Bean(initMethod = "start", destroyMethod = "stop")
+    public GenericContainer<?> minioContainer() {
+        return new GenericContainer<>(DockerImageName.parse("cgr.dev/chainguard/minio:latest"))
+                .withExposedPorts(9000)
+                .withEnv("MINIO_ROOT_USER", "minioadmin")
+                .withEnv("MINIO_ROOT_PASSWORD", "minioadmin123")
+                .withCommand("server", "/data")
+                .waitingFor(Wait.forHttp("/minio/health/live")
+                        .forPort(9000)
+                        .forStatusCode(200)
+                        .withStartupTimeout(Duration.ofMinutes(1)));
+    }
+
+    @Bean
+    public DynamicPropertyRegistrar minioDynamicProperties(GenericContainer<?> minioContainer) {
+        return registry -> {
+            String endpoint = "http://" + minioContainer.getHost() + ":" + minioContainer.getMappedPort(9000);
+            registry.add("app.minio.enabled", () -> "true");
+            registry.add("app.minio.endpoint", () -> endpoint);
+            registry.add("app.minio.access-key", () -> "minioadmin");
+            registry.add("app.minio.secret-key", () -> "minioadmin123");
+            registry.add("app.minio.bucket", () -> "gurukul-courses-test");
+        };
+    }
+
+    @Bean(initMethod = "start", destroyMethod = "stop")
     public GenericContainer<?> keycloakContainer() {
         return new GenericContainer<>(DockerImageName.parse("quay.io/keycloak/keycloak:26.8.2"))
                 .withExposedPorts(8080)

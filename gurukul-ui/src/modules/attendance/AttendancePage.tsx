@@ -17,6 +17,7 @@ import type {
   AttendanceStatus,
   CalendarEventDto,
   CourseRosterDto,
+  DoubtSlotDto,
   MonthlyAttendanceSummaryDto,
 } from './types'
 
@@ -55,6 +56,10 @@ export function AttendancePage() {
 
   // Calendar & Linked Notes state
   const [events, setEvents] = useState<CalendarEventDto[]>([])
+  const [doubtSlots, setDoubtSlots] = useState<DoubtSlotDto[]>([])
+  const [slotStart, setSlotStart] = useState('16:00')
+  const [slotEnd, setSlotEnd] = useState('16:15')
+  const [slotTopic, setSlotTopic] = useState('')
   const [selectedDate, setSelectedDate] = useState(todayIso())
   const [calTitle, setCalTitle] = useState('')
   const [calDesc, setCalDesc] = useState('')
@@ -155,12 +160,50 @@ export function AttendancePage() {
 
   const loadCalendar = useCallback(async () => {
     try {
-      const list = await attendanceApi.getCalendarEvents()
+      const [list, slots] = await Promise.all([
+        attendanceApi.getCalendarEvents(),
+        attendanceApi.getDoubtSlots().catch(() => []),
+      ])
       setEvents(list)
+      setDoubtSlots(slots)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load calendar events')
     }
   }, [])
+
+  const handlePublishSlot = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setNotice(null)
+    try {
+      const course = courses.find((c) => c.courseId === calCourseId)
+      const created = await attendanceApi.createDoubtSlot({
+        courseId: course?.courseId,
+        courseTitle: course?.name,
+        slotDate: selectedDate,
+        startTime: slotStart,
+        endTime: slotEnd,
+        topic: slotTopic.trim() || '1-on-1 Doubt Clearing',
+      })
+      setSlotTopic('')
+      setNotice(`Published 1-on-1 doubt slot on ${created.slotDate} (${created.startTime}–${created.endTime}).`)
+      await loadCalendar()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to publish doubt slot')
+    }
+  }
+
+  const handleBookSlot = async (slotId: string) => {
+    setError(null)
+    setNotice(null)
+    try {
+      const booked = await attendanceApi.bookDoubtSlot(slotId)
+      setNotice(`Booked 1-on-1 slot with ${booked.teacherUsername} on ${booked.slotDate}! Added to your Calendar.`)
+      await loadCalendar()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to book doubt slot')
+    }
+  }
 
   useEffect(() => {
     if (tab === 'calendar') {
@@ -701,8 +744,8 @@ export function AttendancePage() {
             </div>
           </Card>
 
-          {/* Right: Linked Notion-Style Note Editor */}
-          <div className="lg:col-span-7">
+          {/* Right: Linked Notion-Style Note Editor & 1-on-1 Doubt Slots */}
+          <div className="lg:col-span-7 space-y-4">
             {activeLinkedNote ? (
               <NoteEditorPane
                 fileName={noteFileName}
@@ -723,7 +766,7 @@ export function AttendancePage() {
                 onSave={handleSaveLinkedNote}
               />
             ) : (
-              <Card className="py-16 text-center space-y-2">
+              <Card className="py-12 text-center space-y-2">
                 <p className="font-display text-base font-semibold text-ink">
                   Calendar + Notes Workspace
                 </p>
@@ -732,6 +775,68 @@ export function AttendancePage() {
                 </p>
               </Card>
             )}
+
+            {/* 1-on-1 Doubt Slot Booking */}
+            <Card className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-sm font-bold text-ink">1-on-1 Doubt Slot Booking</h3>
+                  <p className="text-xs text-ink-muted">
+                    Teachers publish 15-minute office-hour slots; students book in one click with automatic Calendar &amp; Note sync.
+                  </p>
+                </div>
+                <Badge tone="brand">{doubtSlots.filter((s) => s.status === 'AVAILABLE').length} available</Badge>
+              </div>
+
+              {isStaff && (
+                <form onSubmit={handlePublishSlot} className="grid gap-2 sm:grid-cols-4 items-end rounded-xl border border-outline-variant/60 bg-surface-low p-3">
+                  <Input label="Start" type="time" value={slotStart} onChange={(e) => setSlotStart(e.target.value)} />
+                  <Input label="End" type="time" value={slotEnd} onChange={(e) => setSlotEnd(e.target.value)} />
+                  <Input
+                    label="Topic"
+                    placeholder="e.g. Generics Q&A"
+                    value={slotTopic}
+                    onChange={(e) => setSlotTopic(e.target.value)}
+                  />
+                  <Button type="submit">Publish Slot</Button>
+                </form>
+              )}
+
+              <div className="space-y-2">
+                {doubtSlots.map((slot) => (
+                  <div
+                    key={slot.slotId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-outline-variant/60 bg-surface-low px-3 py-2.5 text-xs"
+                  >
+                    <div>
+                      <p className="font-semibold text-ink">
+                        {slot.topic} · <span className="font-mono">{slot.slotDate} {slot.startTime}–{slot.endTime}</span>
+                      </p>
+                      <p className="text-[11px] text-ink-muted">
+                        Teacher: {slot.teacherUsername}
+                        {slot.courseTitle ? ` · ${slot.courseTitle}` : ''}
+                        {slot.bookedByUsername ? ` · Booked by ${slot.bookedByUsername}` : ''}
+                      </p>
+                    </div>
+                    {slot.status === 'AVAILABLE' ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="px-2.5 py-1 text-xs"
+                        onClick={() => handleBookSlot(slot.slotId)}
+                      >
+                        Book 15-Min Doubt Slot
+                      </Button>
+                    ) : (
+                      <Badge tone="success">BOOKED</Badge>
+                    )}
+                  </div>
+                ))}
+                {doubtSlots.length === 0 && (
+                  <p className="text-xs text-ink-muted py-2">No 1-on-1 doubt slots published yet.</p>
+                )}
+              </div>
+            </Card>
           </div>
         </div>
       )}

@@ -110,8 +110,16 @@ services:
       - COURSE_SERVICE_URL=http://course-service:8041
       - EUREKA_URI=http://registry-service:8761/eureka
       - SUBSCRIPTION_SERVICE_URL=http://subscription-service:8042
+      - COURSE_SERVICE_URL=http://course-service:8041
       - MEDIA_UPLOAD_DIR=/app/uploads/courses
       - MEDIA_SIGNING_SECRET=${MEDIA_SIGNING_SECRET:-gurukul-dev-media-signing-secret-change-me}
+      - MINIO_ENABLED=${MINIO_ENABLED:-true}
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT:-http://minio:9000}
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minioadmin123}
+      - MINIO_COURSE_BUCKET=${MINIO_COURSE_BUCKET:-gurukul-courses}
+      - JUDGE0_ENABLED=${JUDGE0_ENABLED:-false}
+      - JUDGE0_URL=${JUDGE0_URL:-http://judge0:2358}
       - EUREKA_URI=http://registry-service:8761/eureka
     volumes:
       - course-media:/app/uploads/courses
@@ -184,6 +192,7 @@ services:
       - COURSE_SERVICE_URL=http://course-service:8041
       - EUREKA_URI=http://registry-service:8761/eureka
       - SUBSCRIPTION_SERVICE_URL=http://subscription-service:8042
+      - COURSE_SERVICE_URL=http://course-service:8041
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8043/actuator/health || exit 1"]
@@ -217,7 +226,27 @@ services:
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
       - SUBSCRIPTION_SERVICE_URL=http://subscription-service:8042
+      - COURSE_SERVICE_URL=http://course-service:8041
       - EUREKA_URI=http://registry-service:8761/eureka
+      - MATERIALS_UPLOAD_DIR=/app/uploads/materials
+      - MEILISEARCH_ENABLED=${MEILISEARCH_ENABLED:-true}
+      - MEILISEARCH_URL=${MEILISEARCH_URL:-http://meilisearch:7700}
+      - MEILISEARCH_API_KEY=${MEILI_MASTER_KEY:-gurukul-meili-master-key}
+      - MINIO_ENABLED=${MINIO_ENABLED:-true}
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT:-http://minio:9000}
+      - MINIO_PUBLIC_URL=${MINIO_PUBLIC_URL:-http://localhost:9000}
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minioadmin123}
+      - MINIO_BUCKET=${MINIO_BUCKET:-gurukul-materials}
+      - WBO_PUBLIC_URL=${WBO_PUBLIC_URL:-http://localhost:8085}
+      - WBO_AUTH_SECRET=${WBO_AUTH_SECRET:-gurukul-wbo-secret-key-change-me}
+      - JITSI_PUBLIC_URL=${JITSI_PUBLIC_URL:-https://meet.jit.si}
+      - JITSI_APP_ID=${JITSI_APP_ID:-gurukul-tutor}
+      - JITSI_APP_SECRET=${JITSI_APP_SECRET:-gurukul-jitsi-jwt-secret-change-me}
+      - JUDGE0_ENABLED=${JUDGE0_ENABLED:-false}
+      - JUDGE0_URL=${JUDGE0_URL:-http://judge0:2358}
+    volumes:
+      - resource-materials:/app/uploads/materials
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8044/actuator/health || exit 1"]
@@ -247,6 +276,7 @@ services:
 
 volumes:
   course-media:
+  resource-materials:
 
 networks:
   gurukul-net:

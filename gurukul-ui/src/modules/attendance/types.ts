@@ -88,3 +88,30 @@ export interface UpsertCalendarEventRequest {
   linkedNotePath?: string
   createLinkedNote?: boolean
 }
+
+export interface DoubtSlotDto {
+  slotId: string
+  companyId: number
+  teacherUserId: string
+  teacherUsername: string
+  courseId?: string | null
+  courseTitle?: string | null
+  slotDate: string
+  startTime: string
+  endTime: string
+  topic: string
+  status: string
+  bookedByUserId?: string | null
+  bookedByUsername?: string | null
+  meetingRoom?: string | null
+  createdAt: string
+}
+
+export interface CreateDoubtSlotRequest {
+  courseId?: string
+  courseTitle?: string
+  slotDate: string
+  startTime: string
+  endTime: string
+  topic?: string
+}

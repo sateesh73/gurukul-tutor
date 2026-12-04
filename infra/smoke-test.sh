@@ -81,6 +81,24 @@ else
 fi
 
 echo ""
+echo "=== 4c. Search, Object Storage & Whiteboard Checks ==="
+if curl -sf "http://localhost:7700/health" | grep -q '"available"'; then
+  ok "Meilisearch healthy on :7700"
+else
+  fail "Meilisearch check failed on :7700"
+fi
+if curl -sf "http://localhost:9000/minio/health/live" >/dev/null 2>&1; then
+  ok "MinIO S3 healthy on :9000"
+else
+  fail "MinIO S3 check failed on :9000"
+fi
+if curl -sf "http://localhost:8085/" >/dev/null 2>&1; then
+  ok "WBO Whiteboard reachable on :8085"
+else
+  fail "WBO Whiteboard check failed on :8085"
+fi
+
+echo ""
 echo "=== 5. Microservice Actuator Health Smoke Checks ==="
 check_service() {
   local name="$1"

@@ -279,4 +279,19 @@ export const apiClient = {
     apiRequest<T>(url, { ...options, method: 'PATCH', body }),
   delete: <T>(url: string, options?: RequestOptions) =>
     apiRequest<T>(url, { ...options, method: 'DELETE' }),
+  downloadBlob: async (url: string): Promise<Blob> => {
+    const { headers } = buildPayloadAndHeaders(undefined, undefined, false, false)
+    let response = await fetch(url, { method: 'GET', headers })
+    if (response.status === 401) {
+      const refreshedToken = await refreshAccessToken()
+      if (refreshedToken) {
+        const retry = buildPayloadAndHeaders(undefined, undefined, false, false, refreshedToken)
+        response = await fetch(url, { method: 'GET', headers: retry.headers })
+      }
+    }
+    if (!response.ok) {
+      throw new ApiError(response.status, `HTTP_${response.status}`, response.statusText || 'Download failed')
+    }
+    return response.blob()
+  },
 }

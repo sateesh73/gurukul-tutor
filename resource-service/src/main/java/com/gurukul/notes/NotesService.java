@@ -6,6 +6,7 @@ import com.gurukul.dto.NoteDto;
 import com.gurukul.dto.NoteFolderDto;
 import com.gurukul.dto.RenameNoteFolderRequest;
 import com.gurukul.dto.UpdateNoteRequest;
+import com.gurukul.search.SearchService;
 import com.gurukul.util.PathValidationUtils;
 import com.gurukul.util.PathValidationUtils.ResolvedNotePath;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ public class NotesService {
 
     private final NoteRepository noteRepository;
     private final NoteFolderRepository folderRepository;
+    private final SearchService searchService;
 
     public List<NoteDto> listNotes(String userId, Long companyId, String courseId, String folderPath) {
         List<Note> rows = StringUtils.hasText(courseId)
@@ -72,7 +74,10 @@ public class NotesService {
                 .updatedAt(now)
                 .build();
 
-        return toDto(noteRepository.save(note));
+        NoteDto saved = toDto(noteRepository.save(note));
+        searchService.indexNote(saved.noteId(), companyId, userId, saved.fullPath(),
+                saved.fileName(), saved.content(), saved.courseId(), saved.courseTitle());
+        return saved;
     }
 
     public NoteDto updateNote(String userId, Long companyId, String noteId, UpdateNoteRequest req) {
@@ -102,13 +107,17 @@ public class NotesService {
         }
         existing.setUpdatedAt(Instant.now());
 
-        return toDto(noteRepository.save(existing));
+        NoteDto saved = toDto(noteRepository.save(existing));
+        searchService.indexNote(saved.noteId(), companyId, userId, saved.fullPath(),
+                saved.fileName(), saved.content(), saved.courseId(), saved.courseTitle());
+        return saved;
     }
 
     public void deleteNote(String userId, Long companyId, String noteId) {
         Note existing = noteRepository.findByNoteIdAndUserIdAndCompanyId(noteId, userId, companyId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Note not found"));
         noteRepository.delete(existing);
+        searchService.deleteNote(noteId);
     }
 
     public List<NoteFolderDto> listFolders(String userId, Long companyId) {

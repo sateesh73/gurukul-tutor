@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -112,5 +113,69 @@ class NotesControllerIntegrationTest {
 
         mockMvc.perform(get("/api/v1/notes/" + noteId).with(studentOne))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void allowsTeacherToUploadCourseMaterialsAndStudentsToDownloadAndSearch() throws Exception {
+        var teacherJwt = jwt()
+                .jwt(j -> j.subject("tch-1").claim("preferred_username", "ananya").claim("company_id", 1L))
+                .authorities(new SimpleGrantedAuthority("ROLE_TEACHER"));
+
+        var studentJwt = jwt()
+                .jwt(j -> j.subject("stu-1").claim("preferred_username", "aarav").claim("company_id", 1L))
+                .authorities(new SimpleGrantedAuthority("ROLE_STUDENT"));
+
+        MockMultipartFile mdFile = new MockMultipartFile(
+                "file",
+                "trigonometry-formulas.md",
+                "text/markdown",
+                "# Trigonometry\nSine, Cosine, Tangent identities".getBytes()
+        );
+
+        // Student cannot upload course materials
+        mockMvc.perform(multipart("/api/v1/notes/materials")
+                        .file(mdFile)
+                        .param("courseId", "math-101")
+                        .param("courseTitle", "Mathematics")
+                        .param("title", "Trigonometry Handout")
+                        .with(studentJwt))
+                .andExpect(status().isForbidden());
+
+        // Teacher uploads Markdown/PDF course material
+        String uploadResp = mockMvc.perform(multipart("/api/v1/notes/materials")
+                        .file(mdFile)
+                        .param("courseId", "math-101")
+                        .param("courseTitle", "Mathematics")
+                        .param("title", "Trigonometry Handout")
+                        .param("description", "Exam formula sheet")
+                        .with(teacherJwt))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fileName").value("trigonometry-formulas.md"))
+                .andExpect(jsonPath("$.title").value("Trigonometry Handout"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String materialId = JsonPath.read(uploadResp, "$.materialId");
+
+        // Student lists & downloads the material
+        mockMvc.perform(get("/api/v1/notes/materials")
+                        .param("courseId", "math-101")
+                        .with(studentJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].materialId").value(materialId));
+
+        mockMvc.perform(get("/api/v1/notes/materials/" + materialId + "/download")
+                        .with(studentJwt))
+                .andExpect(status().isOk())
+                .andExpect(content().string("# Trigonometry\nSine, Cosine, Tangent identities"));
+
+        // Student searches via /api/v1/search (Meilisearch or MongoDB fallback)
+        mockMvc.perform(get("/api/v1/search")
+                        .param("q", "Trigonometry")
+                        .with(studentJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hits[0].type").value("MATERIAL"))
+                .andExpect(jsonPath("$.hits[0].title").value("Trigonometry Handout"));
     }
 }

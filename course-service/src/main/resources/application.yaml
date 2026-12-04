@@ -55,6 +55,15 @@ app:
   subscription:
     base-url: ${SUBSCRIPTION_SERVICE_URL:http://localhost:8042}
     enforcement-enabled: ${SUBSCRIPTION_ENFORCEMENT_ENABLED:true}
+  minio:
+    enabled: ${MINIO_ENABLED:false}
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MINIO_SECRET_KEY:minioadmin123}
+    bucket: ${MINIO_COURSE_BUCKET:gurukul-courses}
+  judge0:
+    enabled: ${JUDGE0_ENABLED:false}
+    base-url: ${JUDGE0_URL:http://localhost:2358}
 
 management:
   endpoints:
@@ -87,6 +96,10 @@ resilience4j:
           - org.springframework.web.client.HttpClientErrorException$Forbidden
     instances:
       subscription-service:
+        baseConfig: default
+      minio:
+        baseConfig: default
+      judge0:
         baseConfig: default
 
 logging:
