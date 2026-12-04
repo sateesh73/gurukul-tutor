@@ -8,6 +8,7 @@ import { Input, Select } from '../../shared/components/Input'
 import { useAuth } from '../auth/AuthContext'
 import { quizApi } from '../quiz/quizApi'
 import type { QuizSummaryDto } from '../quiz/types'
+import { CourseNotesPanel } from '../resource/CourseNotesPanel'
 import type { SubscriptionPackage } from '../subscription/types'
 import { courseApi } from './courseApi'
 import type {
@@ -838,6 +839,12 @@ export function CoursesPage() {
                     </p>
                   )}
                 </Card>
+
+                {/* Course Notes Section */}
+                <CourseNotesPanel
+                  courseId={selectedCourse.courseId}
+                  courseTitle={selectedCourse.name}
+                />
               </div>
 
           {isStaff && selectedCourse.modules?.length > 0 && (

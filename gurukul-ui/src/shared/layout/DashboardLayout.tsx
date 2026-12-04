@@ -168,6 +168,11 @@ export function DashboardLayout() {
       visible: true,
     },
     {
+      to: '/notes',
+      label: 'Notes & Tools',
+      visible: true,
+    },
+    {
       to: '/subscriptions',
       label: 'Products & Plans',
       visible: true,

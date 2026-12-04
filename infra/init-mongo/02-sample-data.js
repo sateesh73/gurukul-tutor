@@ -194,3 +194,55 @@ for (const course of sampleCourses) {
     { upsert: true }
   );
 }
+
+// ---------------------------------------------------------------------------
+// 3. Sample Resource Tools (resourcedb)
+// ---------------------------------------------------------------------------
+const resourceDb = db.getSiblingDB("resourcedb");
+
+const sampleResources = [
+  {
+    companyId: NumberLong("1"),
+    title: "Gurukul Study Notes",
+    description: "Rich Markdown & live-preview study notes workspace for teachers and students.",
+    toolType: "NOTES",
+    productCode: "NOTES",
+    subscriptionPackage: "SILVER",
+    targetAudience: "ALL",
+    price: NumberDecimal("15.00"),
+    sellable: true,
+    payload: {
+      content: "<h2>Welcome to Gurukul Notes</h2><p>Use this workspace to organize lecture notes, formulas, and revision guides.</p><ul><li>Rich live formatting &amp; Markdown source mode</li><li>Available for both teachers and students</li></ul>"
+    },
+    createdBy: "system"
+  },
+  {
+    companyId: NumberLong("2"),
+    title: "Nalanda Study Notes",
+    description: "Shared lecture notes and exam revision sheets for Nalanda Academy.",
+    toolType: "NOTES",
+    productCode: "NOTES",
+    subscriptionPackage: "GOLD",
+    targetAudience: "ALL",
+    price: NumberDecimal("15.00"),
+    sellable: true,
+    payload: {
+      content: "<h2>Nalanda Study Notes</h2><p>Create and share structured study notes with your cohort.</p>"
+    },
+    createdBy: "system"
+  }
+];
+
+for (const res of sampleResources) {
+  resourceDb.resource_tools.updateOne(
+    { companyId: res.companyId, title: res.title },
+    {
+      $setOnInsert: {
+        ...res,
+        createdAt: now,
+        updatedAt: now
+      }
+    },
+    { upsert: true }
+  );
+}
