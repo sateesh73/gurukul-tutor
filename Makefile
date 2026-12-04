@@ -181,6 +181,9 @@ infra-ps: ## [INFRA] View status of infrastructure containers
 smoke-test: ## [INFRA] Run smoke tests against infra DBs, Keycloak, and running services
 	@bash infra/smoke-test.sh
 
+perf-test: ## [INFRA] Run observability, circuit-breaker, and performance benchmarks across all services
+	@bash infra/perf-test.sh
+
 # Alias for composition: 'make infra' or 'make auth-service infra up'
 infra: infra-up
 
@@ -341,7 +344,7 @@ git-status: ## [TOOL] Display git working tree status
 # ---------------------------------------------------------------------
 # Phony Targets Declaration
 # ---------------------------------------------------------------------
-.PHONY: help up down restart build test clean ps health smoke-test \
+.PHONY: help up down restart build test clean ps health smoke-test perf-test \
         infra infra-up infra-down infra-restart infra-logs infra-ps \
         backend backend-up backend-down backend-restart backend-build backend-test backend-logs backend-ps \
         apps-up apps-down apps-logs \

@@ -5,7 +5,7 @@ import { NotesPage } from './NotesPage'
 import { notesApi } from './notesApi'
 
 describe('NotesPage', () => {
-  it('allows creating folders and saving notes with folder path and file name without package dropdown', async () => {
+  it('supports VS Code explorer collapse, editor minimise/maximise, folder creation, and saving notes', async () => {
     const folder = {
       folderId: 'f1',
       companyId: 1,
@@ -31,19 +31,28 @@ describe('NotesPage', () => {
     render(<NotesPage />)
 
     expect(await screen.findByText('springboot.md')).toBeInTheDocument()
-    expect(screen.queryByLabelText(/package filter/i)).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/subscription package/i)).not.toBeInTheDocument()
 
-    // Create folder
-    await user.click(screen.getByRole('button', { name: /\+ new folder/i }))
-    await user.type(screen.getByLabelText(/folder path/i, { selector: 'input' }), 'online/java')
+    // Collapse & expand explorer
+    await user.click(screen.getByTitle('Minimise Explorer'))
+    expect(screen.getByTitle('Expand Explorer')).toBeInTheDocument()
+    await user.click(screen.getByTitle('Expand Explorer'))
+
+    // Minimise & restore editor
+    await user.click(screen.getByTitle('Minimise Editor'))
+    expect(screen.queryByLabelText(/file name/i)).not.toBeInTheDocument()
+    await user.click(screen.getByTitle('Restore Editor'))
+    expect(screen.getByLabelText(/file name/i)).toBeInTheDocument()
+
+    // Create folder in Explorer
+    await user.click(screen.getByTitle('New Folder'))
+    await user.type(screen.getByLabelText('New Folder Path'), 'online/java')
     await user.click(screen.getByRole('button', { name: /^create$/i }))
 
     await waitFor(() => {
       expect(createFolderSpy).toHaveBeenCalledWith({ folderPath: 'online/java' })
     })
 
-    // Create note inside folder
+    // Save note
     await user.type(screen.getByLabelText(/file name/i), 'springboot.md')
     await user.click(screen.getByRole('button', { name: /save note/i }))
 

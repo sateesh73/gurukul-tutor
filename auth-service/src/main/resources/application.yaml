@@ -74,7 +74,7 @@ management:
 
 logging:
   pattern:
-    level: "%5p [corrId=%X{correlationId:-none}]"
+    level: "%5p [auth-service] [corrId=%X{correlationId:-none}]"
   level:
     com.gurukul.authservice: DEBUG
     org.springframework: INFO

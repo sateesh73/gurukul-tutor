@@ -36,7 +36,45 @@ management:
     web:
       base-path: "/actuator"
       exposure:
-        include: "health,info,metrics,gateway"
+        include: "health,info,metrics,gateway,circuitbreakers,circuitbreakerevents"
   endpoint:
     health:
       show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+    instances:
+      authServiceCB:
+        baseConfig: default
+      courseServiceCB:
+        baseConfig: default
+      subscriptionServiceCB:
+        baseConfig: default
+      quizServiceCB:
+        baseConfig: default
+      resourceServiceCB:
+        baseConfig: default
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 5s
+
+logging:
+  pattern:
+    level: "%5p [gatway-service] [corrId=%X{correlationId:-none}]"
+  level:
+    com.gurukul: DEBUG
+    io.github.resilience4j: INFO

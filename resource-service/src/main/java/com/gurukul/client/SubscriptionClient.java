@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.circuitbreaker.CircuitBreakerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -27,11 +28,13 @@ public class SubscriptionClient {
 
     private final RestClient restClient;
     private final boolean enforcementEnabled;
+    private final CircuitBreakerFactory<?, ?> circuitBreakerFactory;
 
     @Autowired
     public SubscriptionClient(
             @Value("${app.subscription.base-url:http://localhost:8042}") String baseUrl,
-            @Value("${app.subscription.enforcement-enabled:true}") boolean enforcementEnabled) {
+            @Value("${app.subscription.enforcement-enabled:true}") boolean enforcementEnabled,
+            @Autowired(required = false) CircuitBreakerFactory<?, ?> circuitBreakerFactory) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(2));
         factory.setReadTimeout(Duration.ofSeconds(3));
@@ -40,11 +43,18 @@ public class SubscriptionClient {
                 .requestFactory(factory)
                 .build();
         this.enforcementEnabled = enforcementEnabled;
+        this.circuitBreakerFactory = circuitBreakerFactory;
     }
 
     SubscriptionClient(RestClient.Builder restClientBuilder, String baseUrl, boolean enforcementEnabled) {
+        this(restClientBuilder, baseUrl, enforcementEnabled, null);
+    }
+
+    SubscriptionClient(RestClient.Builder restClientBuilder, String baseUrl, boolean enforcementEnabled,
+                       CircuitBreakerFactory<?, ?> circuitBreakerFactory) {
         this.restClient = restClientBuilder.baseUrl(baseUrl).build();
         this.enforcementEnabled = enforcementEnabled;
+        this.circuitBreakerFactory = circuitBreakerFactory;
     }
 
     public void requireCompanyProductActive(String productCode) {
@@ -55,23 +65,19 @@ public class SubscriptionClient {
         if (token == null) {
             throw new AccessDeniedException("Authentication token is required to verify subscription.");
         }
-        try {
+        String corrId = MDC.get(CorrelationIdFilter.MDC_KEY);
+        CompanyProductStatusResponse res = executeWithBreaker(() -> {
             var spec = restClient.get()
                     .uri("/api/v1/subscriptions/companies/me/products/{code}/active", productCode)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-            String corrId = MDC.get(CorrelationIdFilter.MDC_KEY);
             if (corrId != null) {
                 spec = spec.header(CorrelationIdFilter.CORRELATION_HEADER, corrId);
             }
-            CompanyProductStatusResponse res = spec.retrieve().body(CompanyProductStatusResponse.class);
-            if (res == null || !res.active()) {
-                throw new AccessDeniedException("Company does not have an active " + productCode + " subscription.");
-            }
-        } catch (AccessDeniedException ex) {
-            throw ex;
-        } catch (RestClientException ex) {
-            log.warn("subscription-service check failed for productCode={}: {}", productCode, ex.getMessage());
-            throw new AccessDeniedException("Unable to verify " + productCode + " subscription.");
+            return spec.retrieve().body(CompanyProductStatusResponse.class);
+        }, "Unable to verify " + productCode + " subscription.", corrId);
+
+        if (res == null || !res.active()) {
+            throw new AccessDeniedException("Company does not have an active " + productCode + " subscription.");
         }
     }
 
@@ -84,26 +90,45 @@ public class SubscriptionClient {
             throw new AccessDeniedException("Authentication token is required to verify resource access.");
         }
         String pkg = itemPackage != null ? itemPackage.name() : "NONE";
-        try {
+        String corrId = MDC.get(CorrelationIdFilter.MDC_KEY);
+        AccessCheckResponse res = executeWithBreaker(() -> {
             var spec = restClient.get()
                     .uri("/api/v1/subscriptions/students/me/products/{code}/items/{itemId}/access?itemPackage={pkg}",
                             productCode, resourceId, pkg)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-            String corrId = MDC.get(CorrelationIdFilter.MDC_KEY);
             if (corrId != null) {
                 spec = spec.header(CorrelationIdFilter.CORRELATION_HEADER, corrId);
             }
-            AccessCheckResponse res = spec.retrieve().body(AccessCheckResponse.class);
-            if (res == null || !res.hasAccess()) {
-                throw new AccessDeniedException(
-                        "Active subscription or item purchase required to access this resource.");
-            }
-        } catch (AccessDeniedException ex) {
-            throw ex;
-        } catch (RestClientException ex) {
-            log.warn("subscription-service access check failed for resourceId={}: {}", resourceId, ex.getMessage());
-            throw new AccessDeniedException("Unable to verify resource subscription access.");
+            return spec.retrieve().body(AccessCheckResponse.class);
+        }, "Unable to verify resource subscription access.", corrId);
+
+        if (res == null || !res.hasAccess()) {
+            throw new AccessDeniedException(
+                    "Active subscription or item purchase required to access this resource.");
         }
+    }
+
+    private <T> T executeWithBreaker(java.util.function.Supplier<T> call, String failureMessage, String corrId) {
+        if (circuitBreakerFactory == null) {
+            try {
+                return call.get();
+            } catch (RestClientException ex) {
+                log.error("[corrId={}] DOWNSTREAM_UNAVAILABLE targetService=subscription-service reason={}",
+                        corrId != null ? corrId : "none", ex.getMessage());
+                throw new AccessDeniedException(failureMessage);
+            }
+        }
+        return circuitBreakerFactory.create("subscription-service").run(
+                call::get,
+                throwable -> {
+                    if (throwable instanceof AccessDeniedException ade) {
+                        throw ade;
+                    }
+                    log.error("[corrId={}] DOWNSTREAM_CIRCUIT_FALLBACK targetService=subscription-service reason={}",
+                            corrId != null ? corrId : "none", throwable.getMessage());
+                    throw new AccessDeniedException(failureMessage);
+                }
+        );
     }
 
     private String resolveCurrentJwtToken() {
