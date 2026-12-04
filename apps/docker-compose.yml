@@ -274,6 +274,14 @@ services:
     networks:
       - gurukul-net
 
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: gurukul-cloudflared
+    command: tunnel --no-autoupdate --url http://gurukul-ui:80
+    restart: unless-stopped
+    networks:
+      - gurukul-net
+
 volumes:
   course-media:
   resource-materials:

@@ -142,10 +142,19 @@ health: ## [GLOBAL] Query health endpoints for all services
 # Application Compose generic targets
 apps-up: ## [GLOBAL] Start all application containers (or pass SERVICE=<name>)
 ifdef SERVICE
-	docker compose -f apps/docker-compose.yml up -d --build $(SERVICE)
+	docker compose --env-file .env -f apps/docker-compose.yml up -d --build $(SERVICE)
 else
-	docker compose -f apps/docker-compose.yml up -d --build
+	docker compose --env-file .env -f apps/docker-compose.yml up -d --build
 endif
+
+tunnel-up: ## [GLOBAL] Start Cloudflare Tunnel (reads CLOUDFLARE_TUNNEL_TOKEN from .env)
+	docker compose --env-file .env -f apps/docker-compose.yml up -d cloudflared
+
+tunnel-down: ## [GLOBAL] Stop Cloudflare Tunnel
+	docker compose --env-file .env -f apps/docker-compose.yml stop cloudflared && docker compose -f apps/docker-compose.yml rm -f cloudflared
+
+tunnel-logs: ## [GLOBAL] View Cloudflare Tunnel logs
+	docker compose --env-file .env -f apps/docker-compose.yml logs -f cloudflared
 
 apps-down: ## [GLOBAL] Stop all application containers (or pass SERVICE=<name>)
 ifdef SERVICE
