@@ -10,6 +10,9 @@ import com.gurukul.authservice.exception.ResourceNotFoundException;
 import com.gurukul.authservice.keycloak.KeycloakProvisioningService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,6 +37,10 @@ class UserServiceImpl implements UserService {
     private static final Long GURUKUL_COMPANY_ID = 1L;
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "users:byId", allEntries = true),
+            @CacheEvict(cacheNames = "users:byUsername", key = "#request.username().toLowerCase()")
+    })
     public UserDto create(CreateUserRequest request) {
         if (request.companyId() == null) {
             throw new ResourceNotFoundException("Company selection is mandatory. Please provide a valid company ID.");
@@ -91,6 +98,7 @@ class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Cacheable(cacheNames = "users:byId", key = "#userId")
     public UserDto findById(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
@@ -105,6 +113,7 @@ class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Cacheable(cacheNames = "users:byUsername", key = "#username.toLowerCase()")
     public UserDto findByUsernameIgnoreCase(String username) {
         User user = userRepository.findByUsernameIgnoreCase(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with username: " + username));
@@ -137,6 +146,10 @@ class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "users:byId", key = "#userId"),
+            @CacheEvict(cacheNames = "users:byUsername", allEntries = true)
+    })
     public UserDto update(Long userId, UpdateUserRequest request) {
         if (request.username() != null && request.username().isBlank()) {
             throw new IllegalArgumentException("Username cannot be blank");
@@ -221,6 +234,10 @@ class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "users:byId", key = "#userId"),
+            @CacheEvict(cacheNames = "users:byUsername", allEntries = true)
+    })
     public void delete(Long userId) {
         User existing = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));

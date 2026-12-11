@@ -5,6 +5,9 @@ import com.gurukul.dto.*;
 import com.gurukul.exception.BadRequestException;
 import com.gurukul.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -20,6 +23,10 @@ public class QuizService {
     private final QuizRepository quizRepository;
     private final CourseClient courseClient;
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "quizzes:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "quizzes:byId", allEntries = true)
+    })
     public QuizDto create(Long companyId, String userId, String username, UpsertQuizRequest request) {
         String normalizedCourseId = normalizeCourseId(request.courseId());
         courseClient.validateCourseExists(normalizedCourseId);
@@ -51,6 +58,10 @@ public class QuizService {
         return toDto(quizRepository.save(quiz), true);
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "quizzes:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "quizzes:byId", allEntries = true)
+    })
     public QuizDto update(Long companyId, String quizId, String userId, UpsertQuizRequest request) {
         Quiz quiz = getOwnedQuiz(companyId, quizId, userId);
         String normalizedCourseId = normalizeCourseId(request.courseId());
@@ -82,17 +93,26 @@ public class QuizService {
         return toDto(quizRepository.save(quiz), true);
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "quizzes:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "quizzes:byId", allEntries = true)
+    })
     public QuizDto updateStatus(Long companyId, String quizId, String userId, QuizStatus status) {
         Quiz quiz = getOwnedQuiz(companyId, quizId, userId);
         quiz.setStatus(status);
         return toDto(quizRepository.save(quiz), true);
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "quizzes:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "quizzes:byId", allEntries = true)
+    })
     public void delete(Long companyId, String quizId, String userId) {
         Quiz quiz = getOwnedQuiz(companyId, quizId, userId);
         quizRepository.delete(quiz);
     }
 
+    @Cacheable(cacheNames = "quizzes:byId", key = "#companyId + ':' + #quizId + ':' + #isTeacher")
     public QuizDto findById(Long companyId, String quizId, boolean isTeacher) {
         Quiz quiz = getQuizEntity(companyId, quizId);
         if (!isTeacher && quiz.getStatus() != QuizStatus.PUBLISHED) {
@@ -101,6 +121,7 @@ public class QuizService {
         return toDto(quiz, isTeacher);
     }
 
+    @Cacheable(cacheNames = "quizzes:byCompany", key = "#companyId + ':' + (#courseId == null ? '' : #courseId) + ':' + #isTeacher")
     public List<QuizSummaryDto> findAll(Long companyId, String courseId, boolean isTeacher) {
         List<Quiz> quizzes;
         if (StringUtils.hasText(courseId)) {
@@ -145,10 +166,18 @@ public class QuizService {
         return StringUtils.hasText(courseId) ? courseId.trim() : null;
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "quizzes:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "quizzes:byId", allEntries = true)
+    })
     public int archiveByCompany(Long companyId) {
         return archiveList(quizRepository.findByCompanyId(companyId));
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "quizzes:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "quizzes:byId", allEntries = true)
+    })
     public int archiveByCompanyAndCourse(Long companyId, String courseId) {
         return archiveList(quizRepository.findByCompanyIdAndCourseId(companyId, courseId));
     }

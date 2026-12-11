@@ -1,14 +1,19 @@
 package com.gurukul.subscription;
 
+import jakarta.persistence.*;
 import lombok.*;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-@Document(collection = "purchase_orders")
+@Entity
+@Table(
+        name = "purchase_orders",
+        indexes = {
+                @Index(name = "idx_po_user_id", columnList = "userId"),
+                @Index(name = "idx_po_company_id", columnList = "companyId")
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -17,12 +22,11 @@ import java.time.LocalDateTime;
 class PurchaseOrder {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private String orderId;
 
-    @Indexed
     private String userId;
 
-    @Indexed
     private Long companyId;
 
     private String subscriptionType;

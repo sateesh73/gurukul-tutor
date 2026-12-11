@@ -1,11 +1,11 @@
 package com.gurukul.subscription;
 
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
 
-interface StudentSubscriptionRepository extends MongoRepository<StudentSubscription, String> {
+interface StudentSubscriptionRepository extends JpaRepository<StudentSubscription, String> {
 
     Optional<StudentSubscription> findByUserIdAndCompanyIdAndProductCodeIgnoreCase(String userId, Long companyId, String productCode);
 

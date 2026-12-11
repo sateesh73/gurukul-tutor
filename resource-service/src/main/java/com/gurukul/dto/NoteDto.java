@@ -1,5 +1,6 @@
 package com.gurukul.dto;
 
+import java.io.Serializable;
 import java.time.Instant;
 
 public record NoteDto(
@@ -16,5 +17,5 @@ public record NoteDto(
         NoteVisibility visibility,
         Instant createdAt,
         Instant updatedAt
-) {
+) implements Serializable {
 }

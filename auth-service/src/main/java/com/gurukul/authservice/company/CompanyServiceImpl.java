@@ -8,6 +8,9 @@ import com.gurukul.authservice.exception.ResourceNotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +30,11 @@ class CompanyServiceImpl implements CompanyService {
     private final AuditLogService auditLogService;
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "companies:all", allEntries = true),
+            @CacheEvict(cacheNames = "companies:byId", allEntries = true),
+            @CacheEvict(cacheNames = "companies:exists", allEntries = true)
+    })
     public CompanyDto create(CreateCompanyRequest request) {
         if (companyRepository.existsByCode(request.code())) {
             throw new DuplicateResourceException("Company code already exists: " + request.code());
@@ -51,6 +59,7 @@ class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    @Cacheable(cacheNames = "companies:all", key = "'all'")
     public List<CompanyDto> findAll() {
         return companyRepository.findAll().stream()
                 .map(this::toDto)
@@ -64,6 +73,7 @@ class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    @Cacheable(cacheNames = "companies:byId", key = "#companyId")
     public CompanyDto findById(Long companyId) {
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + companyId));
@@ -76,6 +86,11 @@ class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "companies:all", allEntries = true),
+            @CacheEvict(cacheNames = "companies:byId", key = "#companyId"),
+            @CacheEvict(cacheNames = "companies:exists", key = "#companyId")
+    })
     public CompanyDto update(Long companyId, CreateCompanyRequest request) {
         Company existing = companyRepository.findById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + companyId));
@@ -92,6 +107,11 @@ class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "companies:all", allEntries = true),
+            @CacheEvict(cacheNames = "companies:byId", key = "#companyId"),
+            @CacheEvict(cacheNames = "companies:exists", key = "#companyId")
+    })
     public void delete(Long companyId) {
         if (!companyRepository.existsById(companyId)) {
             throw new ResourceNotFoundException("Company not found with id: " + companyId);
@@ -101,6 +121,7 @@ class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
+    @Cacheable(cacheNames = "companies:exists", key = "#companyId")
     public boolean existsById(Long companyId) {
         return companyRepository.existsById(companyId);
     }

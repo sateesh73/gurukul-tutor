@@ -1,9 +1,14 @@
 spring:
   application:
     name: course-service
-  data:
-    mongodb:
-      auto-index-creation: true
+  cache:
+    type: simple
+  datasource:
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
   rabbitmq:
     dynamic: false
     listener:

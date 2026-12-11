@@ -2,10 +2,8 @@ package com.gurukul.subscription;
 
 import com.gurukul.dto.SubscriptionPackage;
 import com.gurukul.dto.SubscriptionStatus;
+import jakarta.persistence.*;
 import lombok.*;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.CompoundIndex;
-import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
@@ -16,8 +14,11 @@ import java.util.Set;
  * under a company's acquired product.
  * Package-protected within the subscription feature package.
  */
-@Document(collection = "student_subscriptions")
-@CompoundIndex(name = "idx_student_company_product_sub", def = "{'userId': 1, 'companyId': 1, 'productCode': 1}", unique = true)
+@Entity
+@Table(
+        name = "student_subscriptions",
+        uniqueConstraints = @UniqueConstraint(name = "idx_student_company_product_sub", columnNames = {"userId", "companyId", "productCode"})
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -26,6 +27,7 @@ import java.util.Set;
 class StudentSubscription {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private String subscriptionId;
 
     private String userId;
@@ -34,9 +36,11 @@ class StudentSubscription {
 
     private String productCode;
 
+    @Enumerated(EnumType.STRING)
     @Builder.Default
     private SubscriptionPackage activePackage = SubscriptionPackage.NONE;
 
+    @Enumerated(EnumType.STRING)
     @Builder.Default
     private SubscriptionStatus status = SubscriptionStatus.ACTIVE;
 
@@ -44,6 +48,9 @@ class StudentSubscription {
 
     private LocalDateTime packageEndDate;
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "student_subscription_items", joinColumns = @JoinColumn(name = "subscription_id"))
+    @Column(name = "item_id")
     @Builder.Default
     private Set<String> purchasedItemIds = new LinkedHashSet<>();
 

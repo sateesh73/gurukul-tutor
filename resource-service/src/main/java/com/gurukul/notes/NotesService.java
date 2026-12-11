@@ -11,6 +11,8 @@ import com.gurukul.search.SearchService;
 import com.gurukul.util.PathValidationUtils;
 import com.gurukul.util.PathValidationUtils.ResolvedNotePath;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,7 @@ public class NotesService {
     private final NoteFolderRepository folderRepository;
     private final SearchService searchService;
 
+    @Cacheable(cacheNames = "notes:list", key = "#companyId + ':' + #userId + ':' + (#courseId == null ? '' : #courseId.trim()) + ':' + (#folderPath == null ? '' : #folderPath.trim())")
     public List<NoteDto> listNotes(String userId, Long companyId, String courseId, String folderPath) {
         List<Note> rows = StringUtils.hasText(courseId)
                 ? noteRepository.findAccessibleCourseNotes(companyId, courseId.trim(), userId)
@@ -51,10 +54,12 @@ public class NotesService {
         return toDto(note);
     }
 
+    @CacheEvict(cacheNames = "notes:list", allEntries = true)
     public NoteDto createNote(String userId, Long companyId, String username, CreateNoteRequest req) {
         return createNote(userId, companyId, username, true, req);
     }
 
+    @CacheEvict(cacheNames = "notes:list", allEntries = true)
     public NoteDto createNote(String userId, Long companyId, String username, boolean isStaff, CreateNoteRequest req) {
         NoteVisibility visibility = req.visibility() != null ? req.visibility() : NoteVisibility.PERSONAL;
         if (!isStaff && visibility == NoteVisibility.PUBLIC) {
@@ -95,10 +100,12 @@ public class NotesService {
         return saved;
     }
 
+    @CacheEvict(cacheNames = "notes:list", allEntries = true)
     public NoteDto updateNote(String userId, Long companyId, String noteId, UpdateNoteRequest req) {
         return updateNote(userId, companyId, true, noteId, req);
     }
 
+    @CacheEvict(cacheNames = "notes:list", allEntries = true)
     public NoteDto updateNote(String userId, Long companyId, boolean isStaff, String noteId, UpdateNoteRequest req) {
         Note existing = noteRepository.findByNoteIdAndUserIdAndCompanyId(noteId, userId, companyId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Note not found"));
@@ -139,6 +146,7 @@ public class NotesService {
         return saved;
     }
 
+    @CacheEvict(cacheNames = "notes:list", allEntries = true)
     public void deleteNote(String userId, Long companyId, String noteId) {
         Note existing = noteRepository.findByNoteIdAndUserIdAndCompanyId(noteId, userId, companyId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Note not found"));
@@ -178,6 +186,7 @@ public class NotesService {
         return toFolderDto(folderRepository.save(folder));
     }
 
+    @CacheEvict(cacheNames = "notes:list", allEntries = true)
     public List<NoteFolderDto> renameFolder(String userId, Long companyId, RenameNoteFolderRequest req) {
         String oldPath = PathValidationUtils.normalizeFolderPath(req.oldPath());
         String newPath = PathValidationUtils.normalizeFolderPath(req.newPath());
@@ -226,6 +235,7 @@ public class NotesService {
         return listFolders(userId, companyId);
     }
 
+    @CacheEvict(cacheNames = "notes:list", allEntries = true)
     public void deleteFolder(String userId, Long companyId, String folderPath) {
         String normalized = PathValidationUtils.normalizeFolderPath(folderPath);
         if (!StringUtils.hasText(normalized)) {

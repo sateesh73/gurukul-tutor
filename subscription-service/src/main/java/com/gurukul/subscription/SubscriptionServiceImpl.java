@@ -15,6 +15,9 @@ import com.gurukul.exception.ResourceNotFoundException;
 import com.gurukul.product.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
@@ -44,6 +47,10 @@ class SubscriptionServiceImpl implements SubscriptionService {
     private final CourseClient courseClient;
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "subscriptions:companyList", key = "#companyId"),
+            @CacheEvict(cacheNames = "subscriptions:companyActive", allEntries = true)
+    })
     public CompanySubscriptionDto enrollCompanyProduct(Long companyId, String actorUserId, EnrollCompanyProductRequest request) {
         ProductDto product = productService.getActiveProduct(request.productCode());
         String code = product.productCode();
@@ -70,6 +77,10 @@ class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "subscriptions:companyList", key = "#companyId"),
+            @CacheEvict(cacheNames = "subscriptions:companyActive", allEntries = true)
+    })
     public CompanySubscriptionDto cancelCompanyProduct(Long companyId, String productCode) {
         String code = productCode.trim().toUpperCase();
         CompanySubscription sub = companySubRepository.findByCompanyIdAndProductCodeIgnoreCase(companyId, code)
@@ -81,6 +92,7 @@ class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     @Override
+    @Cacheable(cacheNames = "subscriptions:companyList", key = "#companyId")
     public List<CompanySubscriptionDto> getCompanySubscriptions(Long companyId) {
         return companySubRepository.findByCompanyId(companyId).stream()
                 .map(this::toCompanyDto)
@@ -88,6 +100,7 @@ class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     @Override
+    @Cacheable(cacheNames = "subscriptions:companyActive", key = "#companyId + ':' + #productCode.trim().toUpperCase()")
     public boolean isCompanyProductActive(Long companyId, String productCode) {
         String code = productCode.trim().toUpperCase();
         return companySubRepository.findByCompanyIdAndProductCodeIgnoreCase(companyId, code)

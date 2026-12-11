@@ -3,6 +3,13 @@ spring:
     name: resource-service
   mongodb:
     uri: mongodb://${MONGO_USER:resourceuser}:${MONGO_PASS:resourcepass}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DB:resourcedb}?authSource=${MONGO_AUTH_DB:resourcedb}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  cache:
+    type: ${CACHE_TYPE:redis}
   rabbitmq:
     host: ${SPRING_RABBITMQ_HOST:localhost}
     port: ${SPRING_RABBITMQ_PORT:5672}

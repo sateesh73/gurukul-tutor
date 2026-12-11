@@ -6,6 +6,13 @@ spring:
     username: ${DB_USERNAME:authuser}
     password: ${DB_PASSWORD:authpass}
     driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  cache:
+    type: ${CACHE_TYPE:redis}
   jpa:
     hibernate:
       ddl-auto: update

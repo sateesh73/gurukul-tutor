@@ -16,7 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -42,14 +42,13 @@ class ProgressControllerTest {
     private CourseService courseService;
 
     @Autowired
-    private MongoTemplate mongoTemplate;
+    private JdbcTemplate jdbcTemplate;
 
     private CourseDto course;
 
     @BeforeEach
     void setUp() {
-        mongoTemplate.dropCollection("courses");
-        mongoTemplate.dropCollection("enrollment_progress");
+        jdbcTemplate.execute("TRUNCATE TABLE course_batch_ids, courses, enrollment_progress CASCADE");
 
         course = courseService.create(1L, new CreateCourseRequest(
                 "Progress API Course",

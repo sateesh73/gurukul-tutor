@@ -1,5 +1,6 @@
 package com.gurukul.dto;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -20,5 +21,5 @@ public record QuizSummaryDto(
         int questionCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
-) {
+) implements Serializable {
 }

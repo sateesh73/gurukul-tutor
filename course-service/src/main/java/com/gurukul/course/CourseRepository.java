@@ -4,15 +4,17 @@ import com.gurukul.dto.CourseStatus;
 import com.gurukul.dto.SubscriptionPackage;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
 /**
- * MongoDB repository for company-scoped Course documents.
+ * JPA repository for company-scoped Course entities.
  * Package-protected within the course feature package.
  */
-interface CourseRepository extends MongoRepository<Course, String> {
+interface CourseRepository extends JpaRepository<Course, String> {
 
     List<Course> findByCompanyId(Long companyId);
 
@@ -26,9 +28,11 @@ interface CourseRepository extends MongoRepository<Course, String> {
 
     List<Course> findByCompanyIdAndStatusAndSubscriptionPackage(Long companyId, CourseStatus status, SubscriptionPackage subscriptionPackage);
 
-    List<Course> findByCompanyIdAndBatchIdsContaining(Long companyId, String batchId);
+    @Query("select distinct c from Course c join c.batchIds b where c.companyId = :companyId and b = :batchId")
+    List<Course> findByCompanyIdAndBatchIdsContaining(@Param("companyId") Long companyId, @Param("batchId") String batchId);
 
-    List<Course> findByCompanyIdAndStatusAndBatchIdsContaining(Long companyId, CourseStatus status, String batchId);
+    @Query("select distinct c from Course c join c.batchIds b where c.companyId = :companyId and c.status = :status and b = :batchId")
+    List<Course> findByCompanyIdAndStatusAndBatchIdsContaining(@Param("companyId") Long companyId, @Param("status") CourseStatus status, @Param("batchId") String batchId);
 
     boolean existsByCompanyIdAndNameIgnoreCase(Long companyId, String name);
 

@@ -1,5 +1,6 @@
 package com.gurukul.authservice.dto;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 public record CompanyDto(
@@ -8,4 +9,4 @@ public record CompanyDto(
     String code,
     LocalDateTime createdAt,
     LocalDateTime updatedAt
-) {}
+) implements Serializable {}

@@ -16,7 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.GenericContainer;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -46,7 +46,7 @@ class SubscriptionE2EFunctionalTest {
     private int port;
 
     @Autowired
-    private MongoTemplate mongoTemplate;
+    private JdbcTemplate jdbcTemplate;
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -84,10 +84,7 @@ class SubscriptionE2EFunctionalTest {
     @Test
     @DisplayName("Full E2E: Gurukul Admin creates product, Company 2 enrolls, Company 2 student subscribes")
     void fullEndToEndSubscriptionFlow() throws Exception {
-        mongoTemplate.dropCollection("products");
-        mongoTemplate.dropCollection("company_subscriptions");
-        mongoTemplate.dropCollection("student_subscriptions");
-        mongoTemplate.dropCollection("purchase_orders");
+        jdbcTemplate.execute("TRUNCATE TABLE student_subscription_items, student_subscriptions, company_subscriptions, purchase_orders, products CASCADE");
 
         String baseUrl = "http://localhost:" + port;
 

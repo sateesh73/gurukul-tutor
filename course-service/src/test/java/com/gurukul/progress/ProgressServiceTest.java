@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
@@ -41,14 +41,13 @@ class ProgressServiceTest {
     private CourseService courseService;
 
     @Autowired
-    private MongoTemplate mongoTemplate;
+    private JdbcTemplate jdbcTemplate;
 
     private CourseDto courseWithLessons;
 
     @BeforeEach
     void setUp() {
-        mongoTemplate.dropCollection("courses");
-        mongoTemplate.dropCollection("enrollment_progress");
+        jdbcTemplate.execute("TRUNCATE TABLE course_batch_ids, courses, enrollment_progress CASCADE");
 
         courseWithLessons = courseService.create(COMPANY_1, new CreateCourseRequest(
                 "DSA Bootcamp",

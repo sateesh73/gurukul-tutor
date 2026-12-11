@@ -6,6 +6,9 @@ import com.gurukul.exception.DuplicateResourceException;
 import com.gurukul.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -24,6 +27,10 @@ class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "products:active", allEntries = true),
+            @CacheEvict(cacheNames = "products:all", allEntries = true)
+    })
     public ProductDto create(CreateProductRequest request) {
         String code = request.productCode().trim().toUpperCase();
         if (productRepository.existsByProductCodeIgnoreCase(code)) {
@@ -47,6 +54,10 @@ class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "products:active", allEntries = true),
+            @CacheEvict(cacheNames = "products:all", allEntries = true)
+    })
     public ProductDto update(String productCode, CreateProductRequest request) {
         String code = productCode.trim().toUpperCase();
         Product product = productRepository.findByProductCodeIgnoreCase(code)
@@ -64,6 +75,10 @@ class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "products:active", allEntries = true),
+            @CacheEvict(cacheNames = "products:all", allEntries = true)
+    })
     public ProductDto upsertFromResource(String productCode, String name, String description, BigDecimal price, boolean active) {
         String code = productCode.trim().toUpperCase();
         LocalDateTime now = LocalDateTime.now();
@@ -108,11 +123,13 @@ class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Cacheable(cacheNames = "products:active", key = "'all'")
     public List<ProductDto> findAllActive() {
         return productRepository.findByActiveTrue().stream().map(this::toDto).toList();
     }
 
     @Override
+    @Cacheable(cacheNames = "products:all", key = "'all'")
     public List<ProductDto> findAll() {
         return productRepository.findAll().stream().map(this::toDto).toList();
     }

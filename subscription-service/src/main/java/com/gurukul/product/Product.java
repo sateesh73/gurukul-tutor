@@ -1,19 +1,18 @@
 package com.gurukul.product;
 
+import jakarta.persistence.*;
 import lombok.*;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * MongoDB document representing a platform product (e.g. COURSE, NOTES, ONLINE_VIDEO).
+ * PostgreSQL entity representing a platform product (e.g. COURSE, NOTES, ONLINE_VIDEO).
  * Managed exclusively by Gurukul Admin.
  * Package-protected within the product feature package.
  */
-@Document(collection = "products")
+@Entity
+@Table(name = "products")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -22,9 +21,10 @@ import java.time.LocalDateTime;
 class Product {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private String productId;
 
-    @Indexed(unique = true)
+    @Column(unique = true, nullable = false)
     private String productCode;
 
     private String name;

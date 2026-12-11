@@ -1,11 +1,11 @@
 package com.gurukul.product;
 
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
 
-interface ProductRepository extends MongoRepository<Product, String> {
+interface ProductRepository extends JpaRepository<Product, String> {
 
     Optional<Product> findByProductCodeIgnoreCase(String productCode);
 

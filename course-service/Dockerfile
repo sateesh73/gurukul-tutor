@@ -23,25 +23,36 @@ RUN --mount=type=cache,target=/root/.m2 \
 # Copy application source code
 COPY course-service/src src
 
-# Build the fat JAR and extract Spring Boot layers using unified jarmode=tools
+# Build the fat JAR, extract Spring Boot layers, and build a minimal jlink JRE
 RUN --mount=type=cache,target=/root/.m2 \
     ./mvnw clean package -DskipTests -B && \
-    java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination extracted
+    java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination extracted && \
+    jlink \
+      --add-modules java.base,java.compiler,java.logging,java.xml,java.sql,java.naming,java.desktop,java.management,java.security.jgss,java.instrument,java.net.http,jdk.net,jdk.unsupported,jdk.crypto.ec,jdk.management \
+      --strip-debug \
+      --no-man-pages \
+      --no-header-files \
+      --compress=zip-6 \
+      --output /jre-min
 
 # ==============================================================================
-# Stage 2: Minimal Runtime Image
+# Stage 2: Minimal Alpine + jlink Runtime Image
 # ==============================================================================
-FROM eclipse-temurin:27-jre-alpine
+FROM alpine:3.21
 
 # Install curl in the runtime image so the Docker Compose healthcheck succeeds
 RUN apk add --no-cache curl && \
     addgroup -g 1001 -S appuser && \
     adduser -u 1001 -S appuser -G appuser
 
+ENV JAVA_HOME=/opt/jre
+ENV PATH="${JAVA_HOME}/bin:${PATH}"
+
 WORKDIR /app
 RUN mkdir -p /app/uploads/courses && chown -R appuser:appuser /app /app/uploads/courses
 
-# Copy extracted Spring Boot layers in order from least-frequently to most-frequently changed
+# Copy custom jlink JRE and extracted Spring Boot layers
+COPY --from=builder --chown=appuser:appuser /jre-min /opt/jre
 COPY --from=builder --chown=appuser:appuser /build/extracted/dependencies/ ./
 COPY --from=builder --chown=appuser:appuser /build/extracted/spring-boot-loader/ ./
 COPY --from=builder --chown=appuser:appuser /build/extracted/snapshot-dependencies/ ./

@@ -166,31 +166,15 @@ services:
     networks:
       - gurukul-net
 
-  judge0-db:
-    image: postgres:16-alpine
-    container_name: gurukul-judge0-db
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${JUDGE0_DB:-judge0}
-      POSTGRES_USER: ${JUDGE0_USER:-judge0}
-      POSTGRES_PASSWORD: ${JUDGE0_PASSWORD:-judge0pass}
-    volumes:
-      - judge0-db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${JUDGE0_USER:-judge0} -d ${JUDGE0_DB:-judge0}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    networks:
-      - gurukul-net
-
-  judge0-redis:
+  redis:
     image: redis:7-alpine
-    container_name: gurukul-judge0-redis
+    container_name: gurukul-redis
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
-      - judge0-redis-data:/data
+      - redis-data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -199,58 +183,21 @@ services:
     networks:
       - gurukul-net
 
-  judge0:
-    image: judge0/judge0:1.13.1
-    container_name: gurukul-judge0
-    privileged: true
+  sandbox:
+    build:
+      context: ./sandbox
+      dockerfile: Dockerfile
+    container_name: gurukul-sandbox
     restart: unless-stopped
-    depends_on:
-      judge0-db:
-        condition: service_healthy
-      judge0-redis:
-        condition: service_healthy
-    environment:
-      POSTGRES_HOST: judge0-db
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: ${JUDGE0_DB:-judge0}
-      POSTGRES_USER: ${JUDGE0_USER:-judge0}
-      POSTGRES_PASSWORD: ${JUDGE0_PASSWORD:-judge0pass}
-      REDIS_HOST: judge0-redis
-      REDIS_PORT: 6379
-      ENABLE_WAIT_RESULT: "true"
-      ENABLE_PER_PROCESS_AND_THREAD_TIME_LIMIT: "true"
-      ENABLE_PER_PROCESS_AND_THREAD_MEMORY_LIMIT: "true"
-      MEMORY_LIMIT: "4096000"
-      MAX_MEMORY_LIMIT: "4096000"
+    mem_limit: 512m
+    pids_limit: 64
     ports:
-      - "${JUDGE0_PORT:-2358}:2358"
-    networks:
-      - gurukul-net
-
-  judge0-workers:
-    image: judge0/judge0:1.13.1
-    container_name: gurukul-judge0-workers
-    command: ["./scripts/workers"]
-    privileged: true
-    restart: unless-stopped
-    depends_on:
-      judge0-db:
-        condition: service_healthy
-      judge0-redis:
-        condition: service_healthy
-    environment:
-      POSTGRES_HOST: judge0-db
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: ${JUDGE0_DB:-judge0}
-      POSTGRES_USER: ${JUDGE0_USER:-judge0}
-      POSTGRES_PASSWORD: ${JUDGE0_PASSWORD:-judge0pass}
-      REDIS_HOST: judge0-redis
-      REDIS_PORT: 6379
-      ENABLE_WAIT_RESULT: "true"
-      ENABLE_PER_PROCESS_AND_THREAD_TIME_LIMIT: "true"
-      ENABLE_PER_PROCESS_AND_THREAD_MEMORY_LIMIT: "true"
-      MEMORY_LIMIT: "4096000"
-      MAX_MEMORY_LIMIT: "4096000"
+      - "${SANDBOX_PORT:-2358}:2358"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2358/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     networks:
       - gurukul-net
 
@@ -260,8 +207,7 @@ volumes:
   meili-data:
   minio-data:
   wbo-data:
-  judge0-db-data:
-  judge0-redis-data:
+  redis-data:
 
 networks:
   gurukul-net:

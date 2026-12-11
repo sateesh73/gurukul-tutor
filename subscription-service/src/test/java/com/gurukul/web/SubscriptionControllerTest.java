@@ -13,7 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
@@ -40,16 +40,13 @@ class SubscriptionControllerTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private MongoTemplate mongoTemplate;
+    private JdbcTemplate jdbcTemplate;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @BeforeEach
     void cleanUp() {
-        mongoTemplate.dropCollection("products");
-        mongoTemplate.dropCollection("company_subscriptions");
-        mongoTemplate.dropCollection("student_subscriptions");
-        mongoTemplate.dropCollection("purchase_orders");
+        jdbcTemplate.execute("TRUNCATE TABLE student_subscription_items, student_subscriptions, company_subscriptions, purchase_orders, products CASCADE");
     }
 
     @Test

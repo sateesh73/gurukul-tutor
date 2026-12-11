@@ -9,6 +9,8 @@ import com.gurukul.search.SearchService;
 import com.gurukul.util.CorrelationUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
@@ -54,6 +56,7 @@ public class CourseMaterialService {
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
+    @CacheEvict(cacheNames = "materials:list", allEntries = true)
     public CourseMaterialDto uploadMaterial(Long companyId, String userId, String username,
                                             String courseId, String courseTitle,
                                             String title, String description,
@@ -139,6 +142,7 @@ public class CourseMaterialService {
         return toDto(saved);
     }
 
+    @Cacheable(cacheNames = "materials:list", key = "#companyId + ':' + (#courseId == null ? '' : #courseId.trim())")
     public List<CourseMaterialDto> listMaterials(Long companyId, String courseId) {
         List<CourseMaterial> rows = StringUtils.hasText(courseId)
                 ? repository.findByCompanyIdAndCourseIdOrderByCreatedAtDesc(companyId, courseId.trim())
@@ -163,6 +167,7 @@ public class CourseMaterialService {
         return new MaterialDownload(material.getFileName(), material.getContentType(), new FileSystemResource(path));
     }
 
+    @CacheEvict(cacheNames = "materials:list", allEntries = true)
     public void deleteMaterial(Long companyId, String materialId) {
         CourseMaterial material = repository.findByMaterialIdAndCompanyId(materialId, companyId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course material not found"));

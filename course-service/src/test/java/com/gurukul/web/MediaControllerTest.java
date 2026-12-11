@@ -18,7 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -52,7 +52,7 @@ class MediaControllerTest {
     private MediaUrlSigner mediaUrlSigner;
 
     @Autowired
-    private MongoTemplate mongoTemplate;
+    private JdbcTemplate jdbcTemplate;
 
     private CourseDto course;
     private String mediaPath;
@@ -60,7 +60,7 @@ class MediaControllerTest {
 
     @BeforeEach
     void setUp() {
-        mongoTemplate.dropCollection("courses");
+        jdbcTemplate.execute("TRUNCATE TABLE course_batch_ids, courses CASCADE");
         videoBytes = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".getBytes(StandardCharsets.UTF_8);
 
         course = courseService.create(1L, "teacher-1", new CreateCourseRequest(

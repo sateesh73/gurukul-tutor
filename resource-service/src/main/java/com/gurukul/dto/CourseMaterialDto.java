@@ -1,5 +1,6 @@
 package com.gurukul.dto;
 
+import java.io.Serializable;
 import java.time.Instant;
 
 public record CourseMaterialDto(
@@ -15,5 +16,5 @@ public record CourseMaterialDto(
         String uploadedByUserId,
         String uploadedByUsername,
         Instant createdAt
-) {
+) implements Serializable {
 }

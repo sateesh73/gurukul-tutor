@@ -1,15 +1,15 @@
 package com.gurukul.progress;
 
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
 
 /**
- * MongoDB repository for EnrollmentProgress documents.
+ * JPA repository for EnrollmentProgress entities.
  * Package-protected within the progress feature package.
  */
-interface EnrollmentProgressRepository extends MongoRepository<EnrollmentProgress, String> {
+interface EnrollmentProgressRepository extends JpaRepository<EnrollmentProgress, String> {
 
     Optional<EnrollmentProgress> findByUserIdAndCompanyIdAndCourseId(String userId, Long companyId, String courseId);
 

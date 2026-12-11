@@ -1,5 +1,6 @@
 package com.gurukul.dto;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -21,5 +22,5 @@ public record CourseDto(
         List<CourseModuleDto> modules,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
-) {
+) implements Serializable {
 }

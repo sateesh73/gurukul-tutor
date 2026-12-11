@@ -5,11 +5,22 @@ spring:
     multipart:
       max-file-size: 500MB
       max-request-size: 500MB
-  mongodb:
-    uri: mongodb://${MONGO_USER:courseuser}:${MONGO_PASS:coursepass}@${MONGO_HOST:localhost}:${MONGO_PORT:27017}/${MONGO_DB:coursedb}?authSource=${MONGO_AUTH_DB:coursedb}
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:coursedb}
+    username: ${DB_USERNAME:courseuser}
+    password: ${DB_PASSWORD:coursepass}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
   data:
-    mongodb:
-      auto-index-creation: true
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  cache:
+    type: ${CACHE_TYPE:redis}
   rabbitmq:
     listener:
       simple:

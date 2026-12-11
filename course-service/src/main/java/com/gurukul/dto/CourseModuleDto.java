@@ -3,6 +3,7 @@ package com.gurukul.dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 
+import java.io.Serializable;
 import java.util.List;
 
 public record CourseModuleDto(
@@ -15,5 +16,5 @@ public record CourseModuleDto(
         int orderIndex,
 
         List<@Valid LessonDto> lessons
-) {
+) implements Serializable {
 }

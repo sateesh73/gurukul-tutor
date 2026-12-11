@@ -1,10 +1,10 @@
 package com.gurukul.subscription;
 
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 
-interface PurchaseOrderRepository extends MongoRepository<PurchaseOrder, String> {
+interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, String> {
 
     List<PurchaseOrder> findByUserIdAndCompanyIdOrderByCreatedAtDesc(String userId, Long companyId);
 }

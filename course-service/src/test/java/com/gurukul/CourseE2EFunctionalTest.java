@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.GenericContainer;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -47,7 +47,7 @@ class CourseE2EFunctionalTest {
     private int port;
 
     @Autowired
-    private MongoTemplate mongoTemplate;
+    private JdbcTemplate jdbcTemplate;
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -90,8 +90,7 @@ class CourseE2EFunctionalTest {
     @Test
     @DisplayName("Full E2E: company isolation, real Keycloak users, role enforcement, curriculum, and progress")
     void fullEndToEndCourseFlow() throws Exception {
-        mongoTemplate.dropCollection("courses");
-        mongoTemplate.dropCollection("enrollment_progress");
+        jdbcTemplate.execute("TRUNCATE TABLE course_batch_ids, courses, enrollment_progress CASCADE");
 
         String baseUrl = "http://localhost:" + port;
 

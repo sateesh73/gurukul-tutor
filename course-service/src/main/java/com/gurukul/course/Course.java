@@ -3,12 +3,10 @@ package com.gurukul.course;
 import com.gurukul.dto.CourseStatus;
 import com.gurukul.dto.LessonType;
 import com.gurukul.dto.SubscriptionPackage;
+import jakarta.persistence.*;
 import lombok.*;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.CompoundIndex;
-import org.springframework.data.mongodb.core.index.CompoundIndexes;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -18,16 +16,20 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * MongoDB document representing a company-scoped course with curriculum modules and lifecycle status.
+ * PostgreSQL entity representing a company-scoped course with JSONB curriculum modules and lifecycle status.
  * Package-protected within the course feature package.
  */
-@Document(collection = "courses")
-@CompoundIndexes({
-    @CompoundIndex(name = "idx_company_course_name", def = "{'companyId': 1, 'name': 1}", unique = true),
-    @CompoundIndex(name = "idx_company_course_status", def = "{'companyId': 1, 'status': 1}"),
-    @CompoundIndex(name = "idx_company_status_pkg", def = "{'companyId': 1, 'status': 1, 'subscriptionPackage': 1}"),
-    @CompoundIndex(name = "idx_company_course_batch", def = "{'companyId': 1, 'batchIds': 1}")
-})
+@Entity
+@Table(
+        name = "courses",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "idx_company_course_name", columnNames = {"companyId", "name"})
+        },
+        indexes = {
+                @Index(name = "idx_company_course_status", columnList = "companyId, status"),
+                @Index(name = "idx_company_status_pkg", columnList = "companyId, status, subscriptionPackage")
+        }
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -36,20 +38,24 @@ import java.util.Set;
 class Course {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private String courseId;
 
-    @Indexed
     private Long companyId;
 
+    @Column(nullable = false)
     private String name;
 
+    @Column(columnDefinition = "TEXT")
     private String description;
 
     private BigDecimal price;
 
+    @Enumerated(EnumType.STRING)
     @Builder.Default
     private SubscriptionPackage subscriptionPackage = SubscriptionPackage.NONE;
 
+    @Enumerated(EnumType.STRING)
     @Builder.Default
     private CourseStatus status = CourseStatus.DRAFT;
 
@@ -57,15 +63,24 @@ class Course {
 
     private String targetGroup;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     @Builder.Default
     private List<String> tags = new ArrayList<>();
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "course_batch_ids", joinColumns = @JoinColumn(name = "course_id"))
+    @Column(name = "batch_id")
     @Builder.Default
     private Set<String> batchIds = new LinkedHashSet<>();
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     @Builder.Default
     private Set<String> instructorIds = new LinkedHashSet<>();
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     @Builder.Default
     private List<CourseModule> modules = new ArrayList<>();
 

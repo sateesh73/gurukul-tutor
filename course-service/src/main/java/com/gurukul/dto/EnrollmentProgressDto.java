@@ -1,5 +1,6 @@
 package com.gurukul.dto;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.Set;
 
@@ -16,5 +17,5 @@ public record EnrollmentProgressDto(
         String certificateId,
         LocalDateTime lastAccessedAt,
         LocalDateTime completedAt
-) {
+) implements Serializable {
 }

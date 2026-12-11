@@ -1,6 +1,8 @@
 spring:
   application:
     name: quiz-service
+  cache:
+    type: simple
   data:
     mongodb:
       auto-index-creation: true

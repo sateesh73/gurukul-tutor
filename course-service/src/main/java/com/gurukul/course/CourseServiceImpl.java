@@ -11,6 +11,9 @@ import com.gurukul.dto.UpsertLessonRequest;
 import com.gurukul.exception.DuplicateResourceException;
 import com.gurukul.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -39,11 +42,21 @@ class CourseServiceImpl implements CourseService {
     private final LessonStorageService lessonStorageService;
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public CourseDto create(Long companyId, CreateCourseRequest request) {
         return create(companyId, null, request);
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public CourseDto create(Long companyId, String creatorUserId, CreateCourseRequest request) {
         String trimmedName = request.name().trim();
         if (courseRepository.existsByCompanyIdAndNameIgnoreCase(companyId, trimmedName)) {
@@ -81,6 +94,7 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Cacheable(cacheNames = "courses:byCompany", key = "#companyId")
     public List<CourseDto> findAllByCompany(Long companyId) {
         return courseRepository.findByCompanyId(companyId).stream()
                 .map(this::toDto)
@@ -88,6 +102,7 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Cacheable(cacheNames = "courses:published", key = "#companyId")
     public List<CourseDto> findPublishedByCompany(Long companyId) {
         return courseRepository.findByCompanyIdAndStatus(companyId, CourseStatus.PUBLISHED).stream()
                 .map(this::toDto)
@@ -110,6 +125,7 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Cacheable(cacheNames = "courses:byId", key = "#companyId + ':' + #courseId + ':' + #includeUnpublished")
     public CourseDto findById(Long companyId, String courseId, boolean includeUnpublished) {
         Course course = getCourseForCompany(companyId, courseId);
         if (!includeUnpublished && course.getStatus() != CourseStatus.PUBLISHED) {
@@ -136,11 +152,21 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public CourseDto update(Long companyId, String courseId, CreateCourseRequest request) {
         return update(companyId, courseId, null, true, request);
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public CourseDto update(Long companyId, String courseId, String callerUserId, boolean canManageAll, CreateCourseRequest request) {
         Course course = getCourseForCompany(companyId, courseId);
         verifyInstructorAccess(course, callerUserId, canManageAll);
@@ -177,11 +203,21 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public CourseDto updateStatus(Long companyId, String courseId, CourseStatus status) {
         return updateStatus(companyId, courseId, null, true, status);
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public CourseDto updateStatus(Long companyId, String courseId, String callerUserId, boolean canManageAll, CourseStatus status) {
         Course course = getCourseForCompany(companyId, courseId);
         verifyInstructorAccess(course, callerUserId, canManageAll);
@@ -191,11 +227,21 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public void delete(Long companyId, String courseId) {
         delete(companyId, courseId, null, true);
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public void delete(Long companyId, String courseId, String callerUserId, boolean canManageAll) {
         Course course = getCourseForCompany(companyId, courseId);
         verifyInstructorAccess(course, callerUserId, canManageAll);
@@ -203,6 +249,11 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public int archiveAllByCompany(Long companyId) {
         List<Course> courses = courseRepository.findByCompanyId(companyId);
         int archived = 0;
@@ -219,6 +270,11 @@ class CourseServiceImpl implements CourseService {
     // --- Lesson CRUD & Media Upload ---
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public LessonDto addLesson(Long companyId, String callerUserId, boolean canManageAll,
                                String courseId, String moduleId, UpsertLessonRequest request) {
         Course course = getCourseForCompany(companyId, courseId);
@@ -256,6 +312,11 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public LessonDto uploadVideoLesson(Long companyId, String callerUserId, boolean canManageAll,
                                        String courseId, String moduleId, String title,
                                        int durationMinutes, boolean preview, String textContent, MultipartFile file) {
@@ -291,6 +352,11 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public LessonDto replaceLessonVideo(Long companyId, String callerUserId, boolean canManageAll,
                                         String courseId, String moduleId, String lessonId, MultipartFile file) {
         Course course = getCourseForCompany(companyId, courseId);
@@ -329,6 +395,11 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public LessonDto updateLesson(Long companyId, String callerUserId, boolean canManageAll,
                                   String courseId, String moduleId, String lessonId, UpsertLessonRequest request) {
         Course course = getCourseForCompany(companyId, courseId);
@@ -355,6 +426,11 @@ class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "courses:byCompany", allEntries = true),
+            @CacheEvict(cacheNames = "courses:published", allEntries = true),
+            @CacheEvict(cacheNames = "courses:byId", allEntries = true)
+    })
     public void deleteLesson(Long companyId, String callerUserId, boolean canManageAll,
                              String courseId, String moduleId, String lessonId) {
         Course course = getCourseForCompany(companyId, courseId);

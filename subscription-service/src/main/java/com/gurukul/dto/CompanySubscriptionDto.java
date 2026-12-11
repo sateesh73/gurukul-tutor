@@ -1,5 +1,6 @@
 package com.gurukul.dto;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 public record CompanySubscriptionDto(
@@ -11,5 +12,5 @@ public record CompanySubscriptionDto(
         LocalDateTime endDate,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
-) {
+) implements Serializable {
 }

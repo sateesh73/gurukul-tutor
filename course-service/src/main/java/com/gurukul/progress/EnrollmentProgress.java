@@ -1,21 +1,24 @@
 package com.gurukul.progress;
 
+import jakarta.persistence.*;
 import lombok.*;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.CompoundIndex;
-import org.springframework.data.mongodb.core.mapping.Document;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * MongoDB document tracking student lesson progress, passed course quizzes, and certificate issuance per course.
+ * PostgreSQL entity tracking student lesson progress, passed course quizzes, and certificate issuance per course.
  * Decoupled from Subscription so learning history persists across subscription renewals.
  * Package-protected within the progress feature package.
  */
-@Document(collection = "enrollment_progress")
-@CompoundIndex(name = "idx_user_company_course_progress", def = "{'userId': 1, 'companyId': 1, 'courseId': 1}", unique = true)
+@Entity
+@Table(
+        name = "enrollment_progress",
+        uniqueConstraints = @UniqueConstraint(name = "idx_user_company_course_progress", columnNames = {"userId", "companyId", "courseId"})
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -24,6 +27,7 @@ import java.util.Set;
 class EnrollmentProgress {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private String progressId;
 
     private String userId;
@@ -32,9 +36,13 @@ class EnrollmentProgress {
 
     private String courseId;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     @Builder.Default
     private Set<String> completedLessonIds = new LinkedHashSet<>();
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     @Builder.Default
     private Set<String> passedQuizIds = new LinkedHashSet<>();
 

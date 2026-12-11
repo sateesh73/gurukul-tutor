@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
@@ -34,17 +34,14 @@ class SubscriptionServicePurchaseValidationTest {
     private ProductService productService;
 
     @Autowired
-    private MongoTemplate mongoTemplate;
+    private JdbcTemplate jdbcTemplate;
 
     @MockitoBean
     private CourseClient courseClient;
 
     @BeforeEach
     void setUp() {
-        mongoTemplate.dropCollection("products");
-        mongoTemplate.dropCollection("company_subscriptions");
-        mongoTemplate.dropCollection("student_subscriptions");
-        mongoTemplate.dropCollection("purchase_orders");
+        jdbcTemplate.execute("TRUNCATE TABLE student_subscription_items, student_subscriptions, company_subscriptions, purchase_orders, products CASCADE");
 
         productService.create(new CreateProductRequest(
                 "COURSE", "Course Platform", "Manage and sell courses", new BigDecimal("199.00"), true));

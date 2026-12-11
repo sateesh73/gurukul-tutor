@@ -69,6 +69,9 @@ services:
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CACHE_TYPE=redis
       - KEYCLOAK_SYNC_ENABLED=true
       - KEYCLOAK_ADMIN_URL=http://keycloak:8080
       - KEYCLOAK_REALM=gurukul
@@ -93,12 +96,11 @@ services:
     ports:
       - "8041:8041"
     environment:
-      - MONGO_HOST=mongodb
-      - MONGO_PORT=27017
-      - MONGO_DB=coursedb
-      - MONGO_USER=courseuser
-      - MONGO_PASS=coursepass
-      - MONGO_AUTH_DB=coursedb
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=coursedb
+      - DB_USERNAME=courseuser
+      - DB_PASSWORD=coursepass
       - SERVER_PORT=8041
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
@@ -107,6 +109,9 @@ services:
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CACHE_TYPE=redis
       - COURSE_SERVICE_URL=http://course-service:8041
       - EUREKA_URI=http://registry-service:8761/eureka
       - SUBSCRIPTION_SERVICE_URL=http://subscription-service:8042
@@ -119,7 +124,7 @@ services:
       - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minioadmin123}
       - MINIO_COURSE_BUCKET=${MINIO_COURSE_BUCKET:-gurukul-courses}
       - JUDGE0_ENABLED=${JUDGE0_ENABLED:-true}
-      - JUDGE0_URL=${JUDGE0_URL:-http://judge0:2358}
+      - JUDGE0_URL=${JUDGE0_URL:-http://sandbox:2358}
       - EUREKA_URI=http://registry-service:8761/eureka
     volumes:
       - course-media:/app/uploads/courses
@@ -141,12 +146,11 @@ services:
     ports:
       - "8042:8042"
     environment:
-      - MONGO_HOST=mongodb
-      - MONGO_PORT=27017
-      - MONGO_DB=subscriptiondb
-      - MONGO_USER=subscriptionuser
-      - MONGO_PASS=subscriptionpass
-      - MONGO_AUTH_DB=subscriptiondb
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=subscriptiondb
+      - DB_USERNAME=subscriptionuser
+      - DB_PASSWORD=subscriptionpass
       - SERVER_PORT=8042
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
@@ -155,6 +159,9 @@ services:
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CACHE_TYPE=redis
       - COURSE_SERVICE_URL=http://course-service:8041
       - EUREKA_URI=http://registry-service:8761/eureka
     restart: unless-stopped
@@ -189,6 +196,9 @@ services:
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CACHE_TYPE=redis
       - COURSE_SERVICE_URL=http://course-service:8041
       - EUREKA_URI=http://registry-service:8761/eureka
       - SUBSCRIPTION_SERVICE_URL=http://subscription-service:8042
@@ -225,6 +235,9 @@ services:
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CACHE_TYPE=redis
       - SUBSCRIPTION_SERVICE_URL=http://subscription-service:8042
       - COURSE_SERVICE_URL=http://course-service:8041
       - EUREKA_URI=http://registry-service:8761/eureka
@@ -244,7 +257,7 @@ services:
       - JITSI_APP_ID=${JITSI_APP_ID:-gurukul-tutor}
       - JITSI_APP_SECRET=${JITSI_APP_SECRET:-gurukul-jitsi-jwt-secret-change-me}
       - JUDGE0_ENABLED=${JUDGE0_ENABLED:-true}
-      - JUDGE0_URL=${JUDGE0_URL:-http://judge0:2358}
+      - JUDGE0_URL=${JUDGE0_URL:-http://sandbox:2358}
     volumes:
       - resource-materials:/app/uploads/materials
     restart: unless-stopped
