@@ -75,7 +75,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 rounded-xl border border-outline-variant bg-surface-lowest shadow-xl z-50 overflow-hidden">
+        <div className="absolute right-0 mt-2 w-[min(90vw,20rem)] rounded-xl border border-outline-variant bg-surface-lowest shadow-xl z-50 overflow-hidden animate-slide-down">
           <div className="flex items-center justify-between border-b border-outline-variant/60 bg-surface-low px-3.5 py-2.5">
             <span className="font-display text-xs font-bold uppercase tracking-wider text-ink">
               Notifications ({unreadCount})

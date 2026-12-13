@@ -118,4 +118,72 @@ describe('DashboardLayout company and access context switchers', () => {
     expect(screen.queryByLabelText('Switch Company Context')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Switch Access Level')).not.toBeInTheDocument()
   })
+
+  it('opens mobile right-side drawer via hamburger icon with inline company & access dropdowns', async () => {
+    mockSwitchCompany.mockResolvedValue(undefined)
+    mockSwitchAccess.mockResolvedValue(undefined)
+    mockUseAuth.mockReturnValue({
+      user: {
+        userId: 1,
+        username: 'sateesh',
+        companyId: 1,
+        homeCompanyId: 1,
+        access: 'ADMIN',
+        homeAccess: 'ADMIN',
+        accessLevel: 1,
+        isGurukulAdmin: true,
+        isCompanyAdmin: false,
+        canSwitchContext: true,
+        isContextSwitched: false,
+      },
+      logout: vi.fn(),
+      switchCompany: mockSwitchCompany,
+      switchAccess: mockSwitchAccess,
+    })
+
+    vi.spyOn(authApi, 'getCompaniesForSwitcher').mockResolvedValue([
+      { companyId: 1, name: 'Gurukul', code: 'GURUKUL' },
+      { companyId: 2, name: 'Nalanda Academy', code: 'NALANDA' },
+    ])
+
+    const user = userEvent.setup()
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/admin/dashboard']}>
+          <Routes>
+            <Route element={<DashboardLayout />}>
+              <Route path="/admin/dashboard" element={<div>Admin View</div>} />
+              <Route path="/company/dashboard" element={<div>Company View</div>} />
+              <Route path="/courses" element={<div>Courses View</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>,
+    )
+
+    // Hamburger button replaces the old "Menu" text button
+    expect(screen.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument()
+    const hamburger = screen.getByRole('button', { name: 'Open navigation menu' })
+    await user.click(hamburger)
+
+    // Mobile drawer is visible with inline company & access dropdowns
+    expect(screen.getByLabelText('Mobile Navigation')).toBeInTheDocument()
+    const mobileCompanyTrigger = await screen.findByLabelText('Mobile Switch Company Context')
+    await user.click(mobileCompanyTrigger)
+    await user.click(screen.getByRole('option', { name: /Nalanda Academy/i }))
+
+    await waitFor(() => {
+      expect(mockSwitchCompany).toHaveBeenCalledWith(2)
+    })
+
+    // Re-open drawer and test inline access switcher
+    await user.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+    const mobileAccessTrigger = screen.getByLabelText('Mobile Switch Access Level')
+    await user.click(mobileAccessTrigger)
+    await user.click(screen.getByRole('option', { name: /Teacher/i }))
+
+    await waitFor(() => {
+      expect(mockSwitchAccess).toHaveBeenCalledWith('TEACHER')
+    })
+  })
 })

@@ -16,6 +16,7 @@ interface SearchableDropdownProps {
   searchPlaceholder?: string
   disabled?: boolean
   minWidthClass?: string
+  inline?: boolean
 }
 
 export function SearchableDropdown({
@@ -27,6 +28,7 @@ export function SearchableDropdown({
   searchPlaceholder = 'Search...',
   disabled = false,
   minWidthClass = 'min-w-[190px]',
+  inline = false,
 }: SearchableDropdownProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -116,7 +118,11 @@ export function SearchableDropdown({
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute right-0 z-50 mt-2 w-72 origin-top-right rounded-xl border border-outline-variant/80 bg-surface-lowest p-2 shadow-xl"
+          className={
+            inline
+              ? 'mt-1.5 w-full rounded-xl border border-outline-variant/80 bg-surface-low p-2 shadow-sm animate-slide-down'
+              : 'absolute right-0 z-50 mt-2 w-72 origin-top-right rounded-xl border border-outline-variant/80 bg-surface-lowest p-2 shadow-xl animate-slide-down'
+          }
         >
           <div className="pb-2">
             <input
