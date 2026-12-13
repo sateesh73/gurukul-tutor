@@ -12,5 +12,7 @@ eureka:
     enabled: false
 
 app:
+  materials:
+    upload-dir: ${java.io.tmpdir}/gurukul-resource-materials-test
   subscription:
     enforcement-enabled: false

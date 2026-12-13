@@ -36,3 +36,8 @@ build/
 ### Environment Secrets ###
 .env
 .env.*
+!.env.*.example
+
+### Local Upload Artifacts ###
+uploads/
+**/uploads/

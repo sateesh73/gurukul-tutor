@@ -1,22 +1,30 @@
 package com.gurukul.web;
 
 import com.gurukul.TestcontainersConfiguration;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +39,9 @@ class ResourceRestAssuredIntegrationTest {
     @LocalServerPort
     private int port;
 
+    @Autowired
+    private MongoTemplate mongoTemplate;
+
     private RestAssuredApiClient client;
     private String teacherToken;
     private String studentToken;
@@ -41,6 +52,25 @@ class ResourceRestAssuredIntegrationTest {
         client = new RestAssuredApiClient(port);
         teacherToken = RestAssuredApiClient.tokenFor("teacher1", 1L, "TEACHER");
         studentToken = RestAssuredApiClient.tokenFor("student1", 1L, "STUDENT");
+    }
+
+    @AfterEach
+    void cleanTestContainerDatabase() {
+        for (String collection : mongoTemplate.getCollectionNames()) {
+            mongoTemplate.dropCollection(collection);
+        }
+    }
+
+    @AfterAll
+    static void cleanTempUploads() throws IOException {
+        Path tempUploads = Path.of(System.getProperty("java.io.tmpdir"), "gurukul-resource-materials-test");
+        if (Files.exists(tempUploads)) {
+            try (var walk = Files.walk(tempUploads)) {
+                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                    try { Files.deleteIfExists(p); } catch (IOException ignored) {}
+                });
+            }
+        }
     }
 
     @Test

@@ -2,15 +2,23 @@ package com.gurukul.web;
 
 import com.gurukul.TestcontainersConfiguration;
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -23,6 +31,28 @@ class NotesControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private MongoTemplate mongoTemplate;
+
+    @AfterEach
+    void cleanTestContainerDatabase() {
+        for (String collection : mongoTemplate.getCollectionNames()) {
+            mongoTemplate.dropCollection(collection);
+        }
+    }
+
+    @AfterAll
+    static void cleanTempUploads() throws IOException {
+        Path tempUploads = Path.of(System.getProperty("java.io.tmpdir"), "gurukul-resource-materials-test");
+        if (Files.exists(tempUploads)) {
+            try (var walk = Files.walk(tempUploads)) {
+                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                    try { Files.deleteIfExists(p); } catch (IOException ignored) {}
+                });
+            }
+        }
+    }
 
     @Test
     void managesUserNotesFoldersCourseNotesAndFullPaths() throws Exception {

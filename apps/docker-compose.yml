@@ -33,10 +33,10 @@ services:
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
       - KEYCLOAK_URL=http://keycloak:8080
-      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:8080,https://gurukul73.dpdns.org}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:8080,${PUBLIC_BASE_URL:-https://gurukul73.dpdns.org}}
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
     depends_on:
       registry-service:
@@ -70,8 +70,8 @@ services:
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
       # Ensure Spring Security validates the browser-facing issuer URL while fetching keys internally
-      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
@@ -111,8 +111,8 @@ services:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
-      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
@@ -162,8 +162,8 @@ services:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
-      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
@@ -200,8 +200,8 @@ services:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
-      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
@@ -240,8 +240,8 @@ services:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
-      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_BASE_URL:-http://localhost:8081}/realms/${KEYCLOAK_REALM:-gurukul}
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
