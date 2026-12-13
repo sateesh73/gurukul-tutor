@@ -104,10 +104,20 @@ gurukul-tutor/
 | :--- | :--- |
 | `make local-up` | Starts infra + all microservices + Cloudflare Tunnel (`https://gurukul73.dpdns.org`). |
 | `make local-down` | Stops Cloudflare Tunnel + all microservices + infra. |
+| `make local-prune` | Prunes local images, containers, and build cache (keeps DB volumes), then rebuilds via `local-up`. |
+| `make local-reset` | Wipes all local containers, images, build cache, **and DB volumes**, then rebuilds from scratch via `local-up`. |
 | `make up` / `make down` | Starts/stops infra + all microservices (without Cloudflare Tunnel). |
 | `make prod-up` / `make prod-down` | Starts/stops the production stack using `.env.prod` + `apps/docker-compose.prod.yml`. |
-| `make tunnel-up` / `make tunnel-down` / `make tunnel-logs` | Manage and inspect the `gurukul-cloudflared` container. |
+| `make tunnel-up` / `make tunnel-down` / `make tunnel-logs` | Manage and inspect the `gurukul-cloudflare-service` container. |
 | `make ps` / `make health` | Shows container status and `/actuator/health` across all services. |
+
+### Docker Image & Container Naming Convention
+
+| Layer | Image Pattern | Container Pattern | Examples |
+| :--- | :--- | :--- | :--- |
+| **Application Services** | `apps-<name>-service:latest` | `gurukul-<name>-service` | `apps-gatway-service` / `gurukul-gatway-service`, `apps-ui-service` / `gurukul-ui-service` |
+| **Core Infrastructure** | `infra-<name>-service:latest` | `gurukul-<name>-service` | `infra-postgres-service` / `gurukul-postgres-service`, `infra-redis-service` / `gurukul-redis-service` |
+| **Open-Source Add-ons** | `open-<name>-service:latest` | `gurukul-<name>-service` | `open-meilisearch-service` / `gurukul-meilisearch-service`, `open-cloudflare-service` / `gurukul-cloudflare-service` |
 
 ### 2. Testing, Observability & Load Testing
 

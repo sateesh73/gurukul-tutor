@@ -79,6 +79,14 @@ local-up: up tunnel-up ## [GLOBAL] Start local stack (infra + all microservices 
 
 local-down: tunnel-down down ## [GLOBAL] Stop local stack (Cloudflare Tunnel + all microservices + infra)
 
+local-prune: local-down ## [GLOBAL] Prune local images/containers/cache (keeps DB volumes) and rebuild from scratch
+	docker system prune -a -f && docker builder prune -a -f
+	@$(MAKE) local-up
+
+local-reset: local-down ## [GLOBAL] Wipe all local containers, images, cache, and DB volumes, then rebuild from scratch
+	docker system prune -a --volumes -f && docker builder prune -a -f
+	@$(MAKE) local-up
+
 prod-up: ## [GLOBAL] Start production stack using .env.prod and docker-compose.prod.yml (no exposed DB/internal ports)
 	@ENV_FILE=$${ENV_FILE:-.env.prod}; \
 	if [ ! -f "$$ENV_FILE" ]; then echo "Missing $$ENV_FILE (copy .env.prod.example to $$ENV_FILE first)"; exit 1; fi; \
