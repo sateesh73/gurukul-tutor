@@ -1,4 +1,4 @@
-import { memo, type FormEvent } from 'react'
+import { memo, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { NotesEditor } from './NotesEditor'
@@ -52,6 +52,26 @@ export const NoteEditorPane = memo(function NoteEditorPane({
   onDelete,
 }: NoteEditorPaneProps) {
   const breadcrumbs = fullPath.split('/').filter(Boolean)
+  const [visibilityOpen, setVisibilityOpen] = useState(false)
+  const visibilityRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!visibilityOpen) return
+    const handleOutside = (e: MouseEvent) => {
+      if (visibilityRef.current && !visibilityRef.current.contains(e.target as Node)) {
+        setVisibilityOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [visibilityOpen])
+
+  const visibilityOptions: Array<{ value: NoteVisibility; label: string }> = [
+    { value: 'PERSONAL', label: 'Personal (Private)' },
+    { value: 'PUBLIC', label: 'Public (Shared)' },
+  ]
+  const activeVisibilityLabel =
+    visibilityOptions.find((o) => o.value === visibility)?.label ?? 'Personal (Private)'
 
   return (
     <section
@@ -152,22 +172,67 @@ export const NoteEditorPane = memo(function NoteEditorPane({
             </div>
 
             {canChooseVisibility && onVisibilityChange && (
-              <div>
+              <div ref={visibilityRef} className="relative">
                 <label
                   htmlFor="note-visibility"
                   className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1"
                 >
                   Visibility
                 </label>
-                <select
+                <button
                   id="note-visibility"
-                  value={visibility}
-                  onChange={(e) => onVisibilityChange(e.target.value as NoteVisibility)}
-                  className="w-full rounded-lg border border-outline-variant bg-surface-low px-3 py-1.5 text-sm text-ink focus:border-brand focus:outline-none"
+                  type="button"
+                  disabled={readOnly}
+                  aria-haspopup="listbox"
+                  aria-expanded={visibilityOpen}
+                  onClick={() => setVisibilityOpen((o) => !o)}
+                  className="flex w-full items-center justify-between rounded-lg border border-outline-variant bg-surface-lowest px-3 py-1.5 text-sm text-ink transition hover:border-brand/60 focus:border-brand focus:outline-none disabled:opacity-60"
                 >
-                  <option value="PERSONAL">Personal (Private)</option>
-                  <option value="PUBLIC">Public (Shared)</option>
-                </select>
+                  <span>{activeVisibilityLabel}</span>
+                  <svg
+                    className={`h-4 w-4 text-ink-muted transition-transform ${visibilityOpen ? 'rotate-180' : ''}`}
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
+                {visibilityOpen && (
+                  <div
+                    role="listbox"
+                    aria-labelledby="note-visibility"
+                    className="absolute right-0 z-30 mt-1 w-full rounded-lg border border-outline-variant bg-surface-lowest py-1 shadow-lg"
+                  >
+                    {visibilityOptions.map((opt) => {
+                      const selected = opt.value === visibility
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          onClick={() => {
+                            onVisibilityChange(opt.value)
+                            setVisibilityOpen(false)
+                          }}
+                          className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition ${
+                            selected
+                              ? 'bg-brand/10 font-semibold text-brand'
+                              : 'text-ink hover:bg-surface-low'
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                          {selected && <span className="text-xs">✓</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
