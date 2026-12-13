@@ -29,6 +29,7 @@ class GatewayRoutesAndCorrelationTest {
                 .block();
 
         assertThat(routeIds).contains(
+                "keycloak-auth",
                 "auth-service",
                 "course-service",
                 "subscription-service",

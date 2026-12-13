@@ -73,6 +73,12 @@ up: infra-up apps-up ## [GLOBAL] Start full stack (infra + all microservices)
 
 down: apps-down infra-down ## [GLOBAL] Stop and remove all containers (apps + infra)
 
+local-up: up tunnel-up ## [GLOBAL] Start local stack (infra + all microservices + Cloudflare Tunnel)
+	@echo "  Public Tunnel:        https://gurukul73.dpdns.org"
+	@echo "---------------------------------------------------------------------"
+
+local-down: tunnel-down down ## [GLOBAL] Stop local stack (Cloudflare Tunnel + all microservices + infra)
+
 restart: down up ## [GLOBAL] Clean restart of the entire stack
 
 build: ## [GLOBAL] Build all microservices (or pass SERVICE=<name>)
@@ -192,6 +198,17 @@ smoke-test: ## [INFRA] Run smoke tests against infra DBs, Keycloak, and running 
 
 perf-test: ## [INFRA] Run observability, circuit-breaker, and performance benchmarks across all services
 	@bash infra/perf-test.sh
+
+load-test: ## [INFRA] Run Grafana k6 load & rate-limit test (override TOTAL_REQUESTS=100000 VUS=100)
+	@docker run --rm --network host \
+		-v "$(CURDIR)/infra/k6:/scripts:ro" \
+		-e TOTAL_REQUESTS=$${TOTAL_REQUESTS:-5000} \
+		-e VUS=$${VUS:-50} \
+		grafana/k6:latest run /scripts/load-test.js
+	@docker exec gurukul-redis redis-cli DEL "bot:block:ip:198.51.100.250" "bot:fail:ip:198.51.100.250" >/dev/null 2>&1 || true
+
+load-test-100k: ## [INFRA] Run 1 lakh (100,000) request Grafana k6 load & rate-limit stress test
+	@$(MAKE) load-test TOTAL_REQUESTS=100000 VUS=100
 
 # Alias for composition: 'make infra' or 'make auth-service infra up'
 infra: infra-up
@@ -353,7 +370,8 @@ git-status: ## [TOOL] Display git working tree status
 # ---------------------------------------------------------------------
 # Phony Targets Declaration
 # ---------------------------------------------------------------------
-.PHONY: help up down restart build test clean ps health smoke-test perf-test \
+.PHONY: help up down local-up local-down restart build test clean ps health smoke-test perf-test load-test load-test-100k \
+        tunnel-up tunnel-down tunnel-logs \
         infra infra-up infra-down infra-restart infra-logs infra-ps \
         backend backend-up backend-down backend-restart backend-build backend-test backend-logs backend-ps \
         apps-up apps-down apps-logs \
