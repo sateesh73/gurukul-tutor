@@ -1,9 +1,10 @@
 services:
   registry-service:
+    image: apps-registry-service:latest
     build:
       context: ..
       dockerfile: registry-service/Dockerfile
-    container_name: registry-service
+    container_name: gurukul-registry-service
     ports:
       - "8761:8761"
     environment:
@@ -12,7 +13,7 @@ services:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8761/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8761/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -21,10 +22,11 @@ services:
       - gurukul-net
 
   gatway-service:
+    image: apps-gatway-service:latest
     build:
       context: ..
       dockerfile: gatway-service/Dockerfile
-    container_name: gatway-service
+    container_name: gurukul-gatway-service
     ports:
       - "8080:8080"
     environment:
@@ -43,7 +45,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -52,10 +54,11 @@ services:
       - gurukul-net
 
   auth-service:
+    image: apps-auth-service:latest
     build:
       context: ..
       dockerfile: auth-service/Dockerfile
-    container_name: auth-service
+    container_name: gurukul-auth-service
     ports:
       - "8040:8040"
     environment:
@@ -86,7 +89,7 @@ services:
       - EUREKA_URI=http://registry-service:8761/eureka
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8040/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8040/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -95,10 +98,11 @@ services:
       - gurukul-net
 
   course-service:
+    image: apps-course-service:latest
     build:
       context: ..
       dockerfile: course-service/Dockerfile
-    container_name: course-service
+    container_name: gurukul-course-service
     ports:
       - "8041:8041"
     environment:
@@ -137,7 +141,7 @@ services:
       - course-media:/app/uploads/courses
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8041/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8041/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -146,10 +150,11 @@ services:
       - gurukul-net
 
   subscription-service:
+    image: apps-subscription-service:latest
     build:
       context: ..
       dockerfile: subscription-service/Dockerfile
-    container_name: subscription-service
+    container_name: gurukul-subscription-service
     ports:
       - "8042:8042"
     environment:
@@ -174,7 +179,7 @@ services:
       - EUREKA_URI=http://registry-service:8761/eureka
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8042/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8042/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -183,10 +188,11 @@ services:
       - gurukul-net
 
   quiz-service:
+    image: apps-quiz-service:latest
     build:
       context: ..
       dockerfile: quiz-service/Dockerfile
-    container_name: quiz-service
+    container_name: gurukul-quiz-service
     ports:
       - "8043:8043"
     environment:
@@ -214,7 +220,7 @@ services:
       - COURSE_SERVICE_URL=http://course-service:8041
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8043/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8043/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -223,10 +229,11 @@ services:
       - gurukul-net
 
   resource-service:
+    image: apps-resource-service:latest
     build:
       context: ..
       dockerfile: resource-service/Dockerfile
-    container_name: resource-service
+    container_name: gurukul-resource-service
     ports:
       - "8044:8044"
     environment:
@@ -272,7 +279,7 @@ services:
       - resource-materials:/app/uploads/materials
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8044/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8044/actuator/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -281,10 +288,11 @@ services:
       - gurukul-net
 
   gurukul-ui:
+    image: apps-ui-service:latest
     build:
       context: ..
       dockerfile: gurukul-ui/Dockerfile
-    container_name: gurukul-ui
+    container_name: gurukul-ui-service
     environment:
       - KEYCLOAK_PUBLIC_HOST=${KEYCLOAK_PUBLIC_HOST:-localhost:8081}
     ports:
@@ -300,8 +308,12 @@ services:
       - gurukul-net
 
   cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: gurukul-cloudflared
+    image: open-cloudflare-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM cloudflare/cloudflared:latest
+    container_name: gurukul-cloudflare-service
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
     restart: unless-stopped
     networks:

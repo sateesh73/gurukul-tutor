@@ -12,8 +12,8 @@ docker compose -f infra/docker-compose.yml ps
 
 echo ""
 echo "=== 2. PostgreSQL Check (authdb / authuser) ==="
-if docker exec gurukul-postgres pg_isready -U authuser -d authdb >/dev/null 2>&1 \
-   && docker exec gurukul-postgres psql -U authuser -d authdb -tAc "SELECT 1;" | grep -q "1"; then
+if docker exec gurukul-postgres-service pg_isready -U authuser -d authdb >/dev/null 2>&1 \
+   && docker exec gurukul-postgres-service psql -U authuser -d authdb -tAc "SELECT 1;" | grep -q "1"; then
   ok "PostgreSQL authdb reachable by authuser"
 else
   fail "PostgreSQL authdb check failed"
@@ -21,44 +21,44 @@ fi
 
 echo ""
 echo "=== 3. MongoDB Per-Service User & Isolation Check ==="
-if docker exec gurukul-mongodb mongosh "mongodb://courseuser:coursepass@localhost:27017/coursedb?authSource=coursedb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
+if docker exec gurukul-mongodb-service mongosh "mongodb://courseuser:coursepass@localhost:27017/coursedb?authSource=coursedb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
   ok "courseuser authenticated to coursedb"
 else
   fail "courseuser failed to authenticate to coursedb"
 fi
 
-if docker exec gurukul-mongodb mongosh "mongodb://subscriptionuser:subscriptionpass@localhost:27017/subscriptiondb?authSource=subscriptiondb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
+if docker exec gurukul-mongodb-service mongosh "mongodb://subscriptionuser:subscriptionpass@localhost:27017/subscriptiondb?authSource=subscriptiondb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
   ok "subscriptionuser authenticated to subscriptiondb"
 else
   fail "subscriptionuser failed to authenticate to subscriptiondb"
 fi
 
-if docker exec gurukul-mongodb mongosh "mongodb://quizuser:quizpass@localhost:27017/quizdb?authSource=quizdb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
+if docker exec gurukul-mongodb-service mongosh "mongodb://quizuser:quizpass@localhost:27017/quizdb?authSource=quizdb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
   ok "quizuser authenticated to quizdb"
 else
   fail "quizuser failed to authenticate to quizdb"
 fi
 
-if docker exec gurukul-mongodb mongosh "mongodb://resourceuser:resourcepass@localhost:27017/resourcedb?authSource=resourcedb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
+if docker exec gurukul-mongodb-service mongosh "mongodb://resourceuser:resourcepass@localhost:27017/resourcedb?authSource=resourcedb" --quiet --eval "db.runCommand({ ping: 1 }).ok" | grep -q "1"; then
   ok "resourceuser authenticated to resourcedb"
 else
   fail "resourceuser failed to authenticate to resourcedb"
 fi
 
 # Cross-DB isolation check
-if docker exec gurukul-mongodb mongosh "mongodb://courseuser:coursepass@localhost:27017/subscriptiondb?authSource=coursedb" --quiet --eval "db.getCollectionNames()" >/dev/null 2>&1; then
+if docker exec gurukul-mongodb-service mongosh "mongodb://courseuser:coursepass@localhost:27017/subscriptiondb?authSource=coursedb" --quiet --eval "db.getCollectionNames()" >/dev/null 2>&1; then
   fail "courseuser should NOT have access to subscriptiondb"
 else
   ok "courseuser isolated from subscriptiondb"
 fi
 
-if docker exec gurukul-mongodb mongosh "mongodb://subscriptionuser:subscriptionpass@localhost:27017/coursedb?authSource=subscriptiondb" --quiet --eval "db.getCollectionNames()" >/dev/null 2>&1; then
+if docker exec gurukul-mongodb-service mongosh "mongodb://subscriptionuser:subscriptionpass@localhost:27017/coursedb?authSource=subscriptiondb" --quiet --eval "db.getCollectionNames()" >/dev/null 2>&1; then
   fail "subscriptionuser should NOT have access to coursedb"
 else
   ok "subscriptionuser isolated from coursedb"
 fi
 
-if docker exec gurukul-mongodb mongosh "mongodb://quizuser:quizpass@localhost:27017/coursedb?authSource=quizdb" --quiet --eval "db.getCollectionNames()" >/dev/null 2>&1; then
+if docker exec gurukul-mongodb-service mongosh "mongodb://quizuser:quizpass@localhost:27017/coursedb?authSource=quizdb" --quiet --eval "db.getCollectionNames()" >/dev/null 2>&1; then
   fail "quizuser should NOT have access to coursedb"
 else
   ok "quizuser isolated from coursedb"
@@ -74,7 +74,7 @@ fi
 
 echo ""
 echo "=== 4b. RabbitMQ Broker Check ==="
-if docker exec gurukul-rabbitmq rabbitmq-diagnostics -q ping >/dev/null 2>&1; then
+if docker exec gurukul-rabbitmq-service rabbitmq-diagnostics -q ping >/dev/null 2>&1; then
   ok "RabbitMQ broker healthy on :5672"
 else
   fail "RabbitMQ broker ping failed"

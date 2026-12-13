@@ -4,8 +4,12 @@
 
 services:
   postgres:
-    image: postgres:18-alpine
-    container_name: gurukul-postgres
+    image: infra-postgres-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM postgres:18-alpine
+    container_name: gurukul-postgres-service
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-authdb}
@@ -25,8 +29,12 @@ services:
       - gurukul-net
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
-    container_name: gurukul-keycloak
+    image: infra-keycloak-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM quay.io/keycloak/keycloak:26.8.2
+    container_name: gurukul-keycloak-service
     restart: unless-stopped
     environment:
       # Bootstrap Admin Credentials (Keycloak 26+ format)
@@ -53,8 +61,12 @@ services:
       - gurukul-net
 
   mongodb:
-    image: mongo:8
-    container_name: gurukul-mongodb
+    image: infra-mongodb-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM mongo:8
+    container_name: gurukul-mongodb-service
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-mongoadmin}
@@ -79,8 +91,12 @@ services:
       - gurukul-net
 
   rabbitmq:
-    image: rabbitmq:4-management-alpine
-    container_name: gurukul-rabbitmq
+    image: infra-rabbitmq-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM rabbitmq:4-management-alpine
+    container_name: gurukul-rabbitmq-service
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
@@ -97,8 +113,12 @@ services:
       - gurukul-net
 
   rocketchat:
-    image: registry.rocket.chat/rocketchat/rocket.chat:latest
-    container_name: gurukul-rocketchat
+    image: open-rocketchat-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM registry.rocket.chat/rocketchat/rocket.chat:latest
+    container_name: gurukul-rocketchat-service
     profiles: ["rocketchat"]
     restart: unless-stopped
     environment:
@@ -116,13 +136,18 @@ services:
       - gurukul-net
 
   meilisearch:
-    image: getmeili/meilisearch:latest
-    container_name: gurukul-meilisearch
+    image: open-meilisearch-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM getmeili/meilisearch:latest
+    container_name: gurukul-meilisearch-service
     restart: unless-stopped
     environment:
       MEILI_ENV: ${MEILI_ENV:-development}
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-gurukul-meili-master-key}
       MEILI_NO_ANALYTICS: "true"
+      MEILI_UPGRADE_DB: "true"
     volumes:
       - meili-data:/meili_data
     ports:
@@ -136,8 +161,12 @@ services:
       - gurukul-net
 
   minio:
-    image: cgr.dev/chainguard/minio:latest
-    container_name: gurukul-minio
+    image: open-minio-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM cgr.dev/chainguard/minio:latest
+    container_name: gurukul-minio-service
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -152,8 +181,12 @@ services:
       - gurukul-net
 
   wbo:
-    image: lovasoa/wbo:latest
-    container_name: gurukul-wbo
+    image: open-wbo-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM lovasoa/wbo:latest
+    container_name: gurukul-wbo-service
     user: "0:0"
     restart: unless-stopped
     environment:
@@ -167,8 +200,12 @@ services:
       - gurukul-net
 
   redis:
-    image: redis:7-alpine
-    container_name: gurukul-redis
+    image: infra-redis-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM redis:7-alpine
+    container_name: gurukul-redis-service
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
     ports:
@@ -184,10 +221,11 @@ services:
       - gurukul-net
 
   sandbox:
+    image: infra-sandbox-service:latest
     build:
       context: ./sandbox
       dockerfile: Dockerfile
-    container_name: gurukul-sandbox
+    container_name: gurukul-sandbox-service
     restart: unless-stopped
     mem_limit: 512m
     pids_limit: 64

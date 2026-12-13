@@ -36,8 +36,7 @@ RUN --mount=type=cache,target=/root/.m2 \
 # ==============================================================================
 FROM alpine:3.21
 
-RUN apk add --no-cache curl && \
-    addgroup -g 1001 -S appuser && \
+RUN addgroup -g 1001 -S appuser && \
     adduser -u 1001 -S appuser -G appuser
 
 ENV JAVA_HOME=/opt/jre

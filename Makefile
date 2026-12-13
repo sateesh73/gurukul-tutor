@@ -216,7 +216,7 @@ load-test: ## [INFRA] Run Grafana k6 load & rate-limit test (override TOTAL_REQU
 		-e TOTAL_REQUESTS=$${TOTAL_REQUESTS:-5000} \
 		-e VUS=$${VUS:-50} \
 		grafana/k6:latest run /scripts/load-test.js
-	@docker exec gurukul-redis redis-cli DEL "bot:block:ip:198.51.100.250" "bot:fail:ip:198.51.100.250" >/dev/null 2>&1 || true
+	@docker exec gurukul-redis-service redis-cli DEL "bot:block:ip:198.51.100.250" "bot:fail:ip:198.51.100.250" >/dev/null 2>&1 || true
 
 load-test-100k: ## [INFRA] Run 1 lakh (100,000) request Grafana k6 load & rate-limit stress test
 	@$(MAKE) load-test TOTAL_REQUESTS=100000 VUS=100
