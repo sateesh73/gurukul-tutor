@@ -1,7 +1,9 @@
 package com.gurukul.subscription;
 
 import com.gurukul.client.CourseClient;
+import com.gurukul.dto.CheckoutOrderDto;
 import com.gurukul.dto.CompanySubscriptionDto;
+import com.gurukul.dto.CreateCheckoutRequest;
 import com.gurukul.dto.EnrollCompanyProductRequest;
 import com.gurukul.dto.ProductDto;
 import com.gurukul.dto.PurchaseOrderDto;
@@ -224,6 +226,95 @@ class SubscriptionServiceImpl implements SubscriptionService {
                         o.getSubscriptionType(), o.getProductCode(), o.getReferenceId(),
                         o.getAmount(), o.getStatus(), o.getCreatedAt()))
                 .toList();
+    }
+
+    @Override
+    public CheckoutOrderDto createCheckout(String userId, Long companyId, CreateCheckoutRequest request) {
+        String code = request.productCode().trim().toUpperCase();
+        requireCompanyProductActive(companyId, code);
+
+        ProductDto product = productService.getActiveProduct(code);
+        BigDecimal baseMonthly = product.monthlyPrice() != null ? product.monthlyPrice() : BigDecimal.ZERO;
+
+        BigDecimal tierMultiplier = switch (request.subscriptionPackage()) {
+            case SILVER -> BigDecimal.ONE;
+            case GOLD -> BigDecimal.valueOf(1.5);
+            case PLATINUM -> BigDecimal.valueOf(2.0);
+            case NONE -> BigDecimal.ZERO;
+        };
+        BigDecimal months = BigDecimal.valueOf(Math.max(1, Math.ceil(request.durationDays() / 30.0)));
+        BigDecimal amount = baseMonthly.multiply(tierMultiplier).multiply(months);
+        String method = (request.paymentMethod() != null && !request.paymentMethod().isBlank())
+                ? request.paymentMethod().trim().toUpperCase()
+                : "CARD";
+
+        LocalDateTime now = LocalDateTime.now();
+        String ref = request.subscriptionPackage().name() + ":" + request.durationDays() + ":" + method;
+        PurchaseOrder saved = orderRepository.save(PurchaseOrder.builder()
+                .userId(userId)
+                .companyId(companyId)
+                .subscriptionType("CHECKOUT_PACKAGE")
+                .productCode(code)
+                .referenceId(ref)
+                .amount(amount)
+                .status("PENDING")
+                .createdAt(now)
+                .build());
+
+        return new CheckoutOrderDto(
+                saved.getOrderId(),
+                code,
+                request.subscriptionPackage().name(),
+                request.durationDays(),
+                amount,
+                method,
+                saved.getStatus(),
+                "INV-" + saved.getOrderId().substring(0, Math.min(8, saved.getOrderId().length())).toUpperCase(),
+                saved.getCreatedAt()
+        );
+    }
+
+    @Override
+    public CheckoutOrderDto confirmCheckout(String userId, Long companyId, String orderId, String paymentReference) {
+        PurchaseOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Checkout order not found: " + orderId));
+        if (!order.getUserId().equals(userId) || !order.getCompanyId().equals(companyId)) {
+            throw new AccessDeniedException("Not authorized to confirm this checkout order");
+        }
+
+        String[] parts = order.getReferenceId() != null ? order.getReferenceId().split(":") : new String[0];
+        SubscriptionPackage pkg = parts.length > 0 ? SubscriptionPackage.valueOf(parts[0]) : SubscriptionPackage.SILVER;
+        int days = parts.length > 1 ? Integer.parseInt(parts[1]) : 30;
+        String method = parts.length > 2 ? parts[2] : "CARD";
+
+        if (!"PAID".equalsIgnoreCase(order.getStatus())) {
+            LocalDateTime now = LocalDateTime.now();
+            StudentSubscription sub = findOrCreateStudentSub(userId, companyId, order.getProductCode(), now);
+            sub.setActivePackage(pkg);
+            sub.setStatus(SubscriptionStatus.ACTIVE);
+            sub.setPackageStartDate(now);
+            sub.setPackageEndDate(now.plusDays(days));
+            sub.setUpdatedAt(now);
+            studentSubRepository.save(sub);
+
+            order.setStatus("PAID");
+            if (paymentReference != null && !paymentReference.isBlank()) {
+                order.setReferenceId(order.getReferenceId() + ":" + paymentReference.trim());
+            }
+            order = orderRepository.save(order);
+        }
+
+        return new CheckoutOrderDto(
+                order.getOrderId(),
+                order.getProductCode(),
+                pkg.name(),
+                days,
+                order.getAmount(),
+                method,
+                order.getStatus(),
+                "INV-" + order.getOrderId().substring(0, Math.min(8, order.getOrderId().length())).toUpperCase(),
+                order.getCreatedAt()
+        );
     }
 
     private void requireCompanyProductActive(Long companyId, String productCode) {

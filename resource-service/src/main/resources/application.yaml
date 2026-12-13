@@ -50,10 +50,11 @@ app:
   wbo:
     public-url: ${WBO_PUBLIC_URL:http://localhost:8085}
     auth-secret: ${WBO_AUTH_SECRET:gurukul-wbo-secret-key-change-me}
-  jitsi:
-    public-url: ${JITSI_PUBLIC_URL:https://meet.jit.si}
-    app-id: ${JITSI_APP_ID:gurukul-tutor}
-    app-secret: ${JITSI_APP_SECRET:gurukul-jitsi-jwt-secret-change-me}
+  video:
+    stun-url: ${VIDEO_STUN_URL:stun:localhost:3478}
+    turn-url: ${VIDEO_TURN_URL:}
+    turn-username: ${VIDEO_TURN_USERNAME:}
+    turn-credential: ${VIDEO_TURN_CREDENTIAL:}
   judge0:
     enabled: ${JUDGE0_ENABLED:false}
     base-url: ${JUDGE0_URL:http://localhost:2358}

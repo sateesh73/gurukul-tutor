@@ -1,7 +1,9 @@
 import { apiClient } from '../../shared/api/apiClient'
 import type {
   AccessCheckResponse,
+  CheckoutOrderDto,
   CompanySubscriptionDto,
+  CreateCheckoutRequest,
   CreateProductRequest,
   EnrollCompanyProductRequest,
   ProductDto,
@@ -70,4 +72,13 @@ export const subscriptionApi = {
     ),
 
   getMyOrders: () => apiClient.get<PurchaseOrderDto[]>('/api/v1/subscriptions/me/orders'),
+
+  createCheckout: (req: CreateCheckoutRequest) =>
+    apiClient.post<CheckoutOrderDto>('/api/v1/subscriptions/checkout', req),
+
+  confirmCheckout: (orderId: string, paymentReference?: string) =>
+    apiClient.post<CheckoutOrderDto>(
+      `/api/v1/subscriptions/checkout/${encodeURIComponent(orderId)}/confirm`,
+      paymentReference ? { paymentReference } : {},
+    ),
 }

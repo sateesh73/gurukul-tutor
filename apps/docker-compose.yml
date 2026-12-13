@@ -86,6 +86,14 @@ services:
       - KEYCLOAK_REALM=gurukul
       - KEYCLOAK_ADMIN_USERNAME=${KEYCLOAK_ADMIN:-admin}
       - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      - MAIL_HOST=${MAIL_HOST:-mailpit}
+      - MAIL_PORT=${MAIL_PORT:-1025}
+      - MAIL_USERNAME=${MAIL_USERNAME:-}
+      - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      - MAIL_FROM=${MAIL_FROM:-noreply@gurukul.tutor}
+      - MAIL_SMTP_AUTH=${MAIL_SMTP_AUTH:-false}
+      - MAIL_STARTTLS=${MAIL_STARTTLS:-false}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://localhost:3000}
       - EUREKA_URI=http://registry-service:8761/eureka
     restart: unless-stopped
     healthcheck:
@@ -270,11 +278,17 @@ services:
       - MINIO_BUCKET=${MINIO_BUCKET:-gurukul-materials}
       - WBO_PUBLIC_URL=${WBO_PUBLIC_URL:-/wbo}
       - WBO_AUTH_SECRET=${WBO_AUTH_SECRET:-gurukul-wbo-secret-key-change-me}
-      - JITSI_PUBLIC_URL=${JITSI_PUBLIC_URL:-https://meet.jit.si}
-      - JITSI_APP_ID=${JITSI_APP_ID:-gurukul-tutor}
-      - JITSI_APP_SECRET=${JITSI_APP_SECRET:-gurukul-jitsi-jwt-secret-change-me}
+      - VIDEO_STUN_URL=${VIDEO_STUN_URL:-stun:localhost:3478}
+      - VIDEO_TURN_URL=${VIDEO_TURN_URL:-turn:localhost:3478}
+      - VIDEO_TURN_USERNAME=${VIDEO_TURN_USERNAME:-gurukul}
+      - VIDEO_TURN_CREDENTIAL=${VIDEO_TURN_CREDENTIAL:-gurukul-turn-secret}
       - JUDGE0_ENABLED=${JUDGE0_ENABLED:-true}
       - JUDGE0_URL=${JUDGE0_URL:-http://sandbox:2358}
+      - ROCKETCHAT_ENABLED=${ROCKETCHAT_ENABLED:-false}
+      - ROCKETCHAT_BASE_URL=${ROCKETCHAT_BASE_URL:-http://rocketchat:3001}
+      - ROCKETCHAT_PUBLIC_URL=${ROCKETCHAT_PUBLIC_URL:-/rocketchat}
+      - ROCKETCHAT_ADMIN_USER_ID=${ROCKETCHAT_ADMIN_USER_ID:-}
+      - ROCKETCHAT_ADMIN_TOKEN=${ROCKETCHAT_ADMIN_TOKEN:-}
     volumes:
       - resource-materials:/app/uploads/materials
     restart: unless-stopped

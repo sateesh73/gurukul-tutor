@@ -324,6 +324,38 @@ class UserServiceImpl implements UserService {
         });
     }
 
+    @Override
+    public java.util.Optional<UserDto> findOptionalByEmailOrUsername(String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        String trimmed = identifier.trim();
+        return userRepository.findByEmailIgnoreCase(trimmed)
+                .or(() -> userRepository.findByUsernameIgnoreCase(trimmed))
+                .map(this::toDto);
+    }
+
+    @Override
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "users:byId", key = "#userId"),
+            @CacheEvict(cacheNames = "users:byUsername", allEntries = true)
+    })
+    public void resetPassword(Long userId, String newRawPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+        user.setPassword(encodePasswordIfNeeded(newRawPassword));
+        userRepository.save(user);
+        keycloakProvisioningService.updateUserBestEffort(
+                user.getUsername(),
+                user.getUsername(),
+                user.getEmail(),
+                newRawPassword,
+                user.getCompanyId(),
+                user.getAccess()
+        );
+        auditLogService.record("PASSWORD_RESET", user.getCompanyId(), user.getUsername(), "Self-service password reset completed");
+    }
+
     private String encodePasswordIfNeeded(String raw) {
         if (raw == null || raw.isBlank()) {
             return "";

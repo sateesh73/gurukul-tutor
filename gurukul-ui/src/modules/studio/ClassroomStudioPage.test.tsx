@@ -5,6 +5,18 @@ import { describe, expect, it, vi } from 'vitest'
 import { ClassroomStudioPage } from './ClassroomStudioPage'
 import { studioApi } from './studioApi'
 
+vi.mock('../auth/AuthContext', () => ({
+  useAuth: () => ({
+    user: {
+      userId: 2,
+      username: 'ananya',
+      accessLevel: 3,
+      isGurukulAdmin: false,
+      isCompanyAdmin: false,
+    },
+  }),
+}))
+
 describe('ClassroomStudioPage', () => {
   it('renders Whiteboard, Live Video, and Code Sandbox tabs', async () => {
     vi.spyOn(studioApi, 'getWhiteboardSession').mockResolvedValue({
@@ -14,9 +26,9 @@ describe('ClassroomStudioPage', () => {
       role: 'moderator',
     })
     vi.spyOn(studioApi, 'getVideoSession').mockResolvedValue({
-      jitsiUrl: 'https://meet.jit.si/Gurukul-1-doubt-session?jwt=j1',
+      jitsiUrl: '/studio?room=Gurukul-1-doubt-session',
       roomName: 'Gurukul-1-doubt-session',
-      jwt: 'j1',
+      jwt: '',
       displayName: 'ananya',
       moderator: true,
     })

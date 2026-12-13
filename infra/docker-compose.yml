@@ -239,6 +239,47 @@ services:
     networks:
       - gurukul-net
 
+  mailpit:
+    image: open-mailpit-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM axllent/mailpit:latest
+    container_name: gurukul-mailpit-service
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8025/livez"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - gurukul-net
+
+  coturn:
+    image: open-coturn-service:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM coturn/coturn:latest
+    container_name: gurukul-coturn-service
+    restart: unless-stopped
+    command:
+      - "-n"
+      - "--log-file=stdout"
+      - "--listening-port=3478"
+      - "--realm=gurukul.tutor"
+      - "--lt-cred-mech"
+      - "--user=${VIDEO_TURN_USERNAME:-gurukul}:${VIDEO_TURN_CREDENTIAL:-gurukul-turn-secret}"
+      - "--no-tls"
+    ports:
+      - "${COTURN_PORT:-3478}:3478/udp"
+      - "${COTURN_PORT:-3478}:3478/tcp"
+    networks:
+      - gurukul-net
+
 volumes:
   postgres-data:
   mongo-data:

@@ -41,4 +41,8 @@ public interface UserService {
     boolean existsByEmail(String email);
 
     Long createAdminUser(String username, String email, String password, Long companyId);
+
+    java.util.Optional<UserDto> findOptionalByEmailOrUsername(String identifier);
+
+    void resetPassword(Long userId, String newRawPassword);
 }

@@ -3,11 +3,22 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../../shared/theme/ThemeProvider'
+import { authApi } from './authApi'
 import { SignUpPage } from './SignUpPage'
 
 describe('SignUpPage', () => {
   it('renders Institution Onboarding request view without auth infrastructure jargon and records onboarding requests', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const submitSpy = vi.spyOn(authApi, 'submitOnboardingRequest').mockResolvedValue({
+      id: 1,
+      institutionName: 'Horizon Academy',
+      contactEmail: 'admin@horizonacademy.edu',
+      status: 'PENDING',
+      provisionedCompanyId: null,
+      provisionedCompanyCode: null,
+      reviewedBy: null,
+      reviewedAt: null,
+      createdAt: '2026-12-13T10:00:00Z',
+    })
     const user = userEvent.setup()
 
     render(
@@ -29,6 +40,6 @@ describe('SignUpPage', () => {
     expect(await screen.findByText('Onboarding Request Recorded')).toBeInTheDocument()
     expect(screen.getByText(/Horizon Academy/)).toBeInTheDocument()
     expect(screen.getByText(/admin@horizonacademy.edu/)).toBeInTheDocument()
-    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(submitSpy).toHaveBeenCalledWith('Horizon Academy', 'admin@horizonacademy.edu')
   })
 })

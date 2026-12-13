@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthContext'
 import { EnrolledServicesSection } from './EnrolledServicesSection'
 import { subscriptionApi } from './subscriptionApi'
 import type {
+  CheckoutOrderDto,
   CompanySubscriptionDto,
   ProductDto,
   PurchaseOrderDto,
@@ -44,6 +45,8 @@ export function SubscriptionsPage() {
   const [pkgProductCode, setPkgProductCode] = useState('COURSE')
   const [pkgTier, setPkgTier] = useState<SubscriptionPackage>('GOLD')
   const [pkgDays, setPkgDays] = useState('30')
+  const [paymentMethod, setPaymentMethod] = useState('CARD')
+  const [pendingCheckout, setPendingCheckout] = useState<CheckoutOrderDto | null>(null)
   const [subscribingPkg, setSubscribingPkg] = useState(false)
 
   const loadData = useCallback(async () => {
@@ -165,15 +168,35 @@ export function SubscriptionsPage() {
     setNotice(null)
     setSubscribingPkg(true)
     try {
-      await subscriptionApi.subscribeStudentPackage({
+      const checkout = await subscriptionApi.createCheckout({
         productCode: pkgProductCode,
         subscriptionPackage: pkgTier,
         durationDays: Number(pkgDays) || 30,
+        paymentMethod,
       })
-      setNotice(`Subscribed to ${pkgTier} package for ${pkgProductCode}.`)
+      setPendingCheckout(checkout)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to start checkout')
+    } finally {
+      setSubscribingPkg(false)
+    }
+  }
+
+  const handleConfirmCheckout = async () => {
+    if (!pendingCheckout) return
+    setError(null)
+    setNotice(null)
+    setSubscribingPkg(true)
+    try {
+      const ref = `${pendingCheckout.paymentMethod}-${Date.now().toString().slice(-6)}`
+      const confirmed = await subscriptionApi.confirmCheckout(pendingCheckout.orderId, ref)
+      setPendingCheckout(null)
+      setNotice(
+        `Payment confirmed (${confirmed.invoiceNumber}). Activated ${confirmed.subscriptionPackage} for ${confirmed.productCode}.`,
+      )
       await loadData()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to subscribe to package')
+      setError(err instanceof ApiError ? err.message : 'Payment confirmation failed')
     } finally {
       setSubscribingPkg(false)
     }
@@ -533,9 +556,51 @@ export function SubscriptionsPage() {
               onChange={(e) => setPkgDays(e.target.value)}
               required
             />
-            <Button type="submit" className="w-full" disabled={subscribingPkg}>
-              {subscribingPkg ? 'Subscribing...' : 'Subscribe Package'}
-            </Button>
+            <Select
+              label="Payment Method"
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value)}
+            >
+              <option value="CARD">Credit / Debit Card</option>
+              <option value="UPI">UPI Instant Pay</option>
+              <option value="NETBANKING">NetBanking / Invoice</option>
+            </Select>
+            {pendingCheckout ? (
+              <div className="rounded-xl border border-brand/40 bg-surface-low p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between font-semibold text-ink">
+                  <span>Checkout Summary ({pendingCheckout.invoiceNumber})</span>
+                  <span className="font-mono text-sm">
+                    ${Number(pendingCheckout.amount).toFixed(2)}
+                  </span>
+                </div>
+                <p className="text-ink-muted">
+                  {pendingCheckout.productCode} · {pendingCheckout.subscriptionPackage} ·{' '}
+                  {pendingCheckout.durationDays} days via {pendingCheckout.paymentMethod}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    className="flex-1"
+                    disabled={subscribingPkg}
+                    onClick={() => void handleConfirmCheckout()}
+                  >
+                    {subscribingPkg ? 'Processing...' : 'Pay & Activate'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={subscribingPkg}
+                    onClick={() => setPendingCheckout(null)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button type="submit" className="w-full" disabled={subscribingPkg}>
+                {subscribingPkg ? 'Preparing Checkout...' : 'Proceed to Checkout'}
+              </Button>
+            )}
           </form>
         </Card>
       </div>

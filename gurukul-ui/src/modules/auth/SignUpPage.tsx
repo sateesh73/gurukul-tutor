@@ -1,20 +1,33 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { ApiError } from '../../shared/api/apiClient'
 import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { Card } from '../../shared/components/Card'
 import { Input } from '../../shared/components/Input'
 import { ThemeToggle } from '../../shared/components/ThemeToggle'
+import { authApi } from './authApi'
 
 export function SignUpPage() {
   const [institutionName, setInstitutionName] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const handleRequestAccess = (e: FormEvent) => {
+  const handleRequestAccess = async (e: FormEvent) => {
     e.preventDefault()
     if (!institutionName.trim() || !contactEmail.trim()) return
-    setSubmitted(true)
+    setSubmitting(true)
+    setError(null)
+    try {
+      await authApi.submitOnboardingRequest(institutionName.trim(), contactEmail.trim())
+      setSubmitted(true)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to submit onboarding request')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -65,6 +78,11 @@ export function SignUpPage() {
             </div>
           ) : (
             <form onSubmit={handleRequestAccess} className="space-y-4">
+              {error && (
+                <div className="rounded-lg bg-danger-container px-4 py-3 text-xs font-medium text-on-danger-container">
+                  {error}
+                </div>
+              )}
               <Input
                 label="Institution / Organization Name"
                 placeholder="e.g. Horizon Academy"
@@ -80,8 +98,8 @@ export function SignUpPage() {
                 onChange={(e) => setContactEmail(e.target.value)}
                 required
               />
-              <Button type="submit" className="w-full py-2.5">
-                Request Institution Onboarding
+              <Button type="submit" className="w-full py-2.5" disabled={submitting}>
+                {submitting ? 'Submitting...' : 'Request Institution Onboarding'}
               </Button>
             </form>
           )}

@@ -9,6 +9,7 @@ public class RabbitConfig {
 
     public static final String EVENTS_EXCHANGE = "gurukul.events";
     public static final String COMPANY_DELETED_ROUTING_KEY = "gurukul.auth.company.deleted";
+    public static final String ONBOARDING_REQUESTED_ROUTING_KEY = "gurukul.auth.onboarding.requested";
 
     @Bean
     TopicExchange gurukulEventsExchange() {

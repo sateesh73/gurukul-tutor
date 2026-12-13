@@ -67,6 +67,13 @@ export const studioApi = {
   leaveVideoRoom: (roomName: string, peerId: string) =>
     apiClient.post<void>('/api/v1/studio/video/leave', { roomName, peerId }),
 
+  markRecordingAttached: (req: {
+    roomName: string
+    courseId: string
+    lessonId: string
+    title: string
+  }) => apiClient.post<void>('/api/v1/studio/video/recording-attached', req),
+
   getLanguages: () =>
     apiClient.get<CodeLanguageDto[]>('/api/v1/courses/sandbox/languages'),
 

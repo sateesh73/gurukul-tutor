@@ -1,7 +1,9 @@
 package com.gurukul.web;
 
 import com.gurukul.dto.AccessCheckResponse;
+import com.gurukul.dto.CheckoutOrderDto;
 import com.gurukul.dto.CompanySubscriptionDto;
+import com.gurukul.dto.CreateCheckoutRequest;
 import com.gurukul.dto.EnrollCompanyProductRequest;
 import com.gurukul.dto.PurchaseOrderDto;
 import com.gurukul.dto.StudentPurchaseItemRequest;
@@ -151,5 +153,28 @@ public class SubscriptionController {
         return ResponseEntity.ok(subscriptionService.getMyOrders(
                 UserContext.extractUserId(authentication),
                 UserContext.requireCompanyId(authentication)));
+    }
+
+    @PostMapping("/checkout")
+    public ResponseEntity<CheckoutOrderDto> createCheckout(
+            Authentication authentication,
+            @Valid @RequestBody CreateCheckoutRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(subscriptionService.createCheckout(
+                UserContext.extractUserId(authentication),
+                UserContext.requireCompanyId(authentication),
+                request));
+    }
+
+    @PostMapping("/checkout/{orderId}/confirm")
+    public ResponseEntity<CheckoutOrderDto> confirmCheckout(
+            Authentication authentication,
+            @PathVariable String orderId,
+            @RequestBody(required = false) Map<String, String> body) {
+        String ref = body != null ? body.get("paymentReference") : null;
+        return ResponseEntity.ok(subscriptionService.confirmCheckout(
+                UserContext.extractUserId(authentication),
+                UserContext.requireCompanyId(authentication),
+                orderId,
+                ref));
     }
 }

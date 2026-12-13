@@ -39,4 +39,25 @@ public class AuthEventPublisher {
             log.warn("Failed to publish CompanyDeleted event for companyId={}: {}", companyId, ex.getMessage());
         }
     }
+
+    public void publishOnboardingRequested(Long requestId, String institutionName, String contactEmail) {
+        try {
+            String payload = objectMapper.writeValueAsString(Map.of(
+                    "eventId", UUID.randomUUID().toString(),
+                    "eventType", "OnboardingRequested",
+                    "requestId", requestId,
+                    "institutionName", institutionName,
+                    "contactEmail", contactEmail,
+                    "occurredAt", Instant.now().toString()
+            ));
+            rabbitTemplate.convertAndSend(
+                    RabbitConfig.EVENTS_EXCHANGE,
+                    RabbitConfig.ONBOARDING_REQUESTED_ROUTING_KEY,
+                    payload
+            );
+            log.info("Published OnboardingRequested event for requestId={} institution={}", requestId, institutionName);
+        } catch (Exception ex) {
+            log.warn("Failed to publish OnboardingRequested event for requestId={}: {}", requestId, ex.getMessage());
+        }
+    }
 }

@@ -1,6 +1,8 @@
 package com.gurukul.subscription;
 
+import com.gurukul.dto.CheckoutOrderDto;
 import com.gurukul.dto.CompanySubscriptionDto;
+import com.gurukul.dto.CreateCheckoutRequest;
 import com.gurukul.dto.EnrollCompanyProductRequest;
 import com.gurukul.dto.PurchaseOrderDto;
 import com.gurukul.dto.StudentPurchaseItemRequest;
@@ -25,6 +27,8 @@ public interface SubscriptionService {
     List<StudentSubscriptionDto> getStudentSubscriptions(String userId, Long companyId);
     boolean hasStudentItemAccess(String userId, Long companyId, String productCode, String itemId, SubscriptionPackage itemPackage);
 
-    // Order audit history
+    // Order audit history & checkout
     List<PurchaseOrderDto> getMyOrders(String userId, Long companyId);
+    CheckoutOrderDto createCheckout(String userId, Long companyId, CreateCheckoutRequest request);
+    CheckoutOrderDto confirmCheckout(String userId, Long companyId, String orderId, String paymentReference);
 }

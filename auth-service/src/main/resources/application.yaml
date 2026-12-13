@@ -13,6 +13,17 @@ spring:
       timeout: 2s
   cache:
     type: ${CACHE_TYPE:redis}
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${MAIL_STARTTLS:false}
   jpa:
     hibernate:
       ddl-auto: update
@@ -49,6 +60,11 @@ spring:
           jwk-set-uri: http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8081}/realms/${KEYCLOAK_REALM:gurukul}/protocol/openid-connect/certs
 
 app:
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:3000}
+  mail:
+    enabled: ${MAIL_ENABLED:true}
+    from: ${MAIL_FROM:noreply@gurukul.tutor}
+    admin-email: ${MAIL_ADMIN_EMAIL:sateesh@gurukul.com}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:8040,http://localhost:8041,http://localhost:8042,http://localhost:8043}
   keycloak:

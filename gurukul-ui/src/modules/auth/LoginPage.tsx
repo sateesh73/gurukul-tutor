@@ -105,6 +105,11 @@ export function LoginPage() {
                 required
                 autoComplete="current-password"
               />
+              <div className="flex justify-end">
+                <Link to="/reset-password" className="text-xs font-semibold text-brand hover:underline">
+                  Forgot password?
+                </Link>
+              </div>
               <Button type="submit" className="w-full py-2.5" disabled={loading}>
                 {loading ? 'Signing in...' : 'Sign In'}
               </Button>

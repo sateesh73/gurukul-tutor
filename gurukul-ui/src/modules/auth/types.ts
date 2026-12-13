@@ -83,3 +83,15 @@ export interface AuditLogDto {
   correlationId: string | null
   createdAt: string
 }
+
+export interface OnboardingRequestDto {
+  id: number
+  institutionName: string
+  contactEmail: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  provisionedCompanyId: number | null
+  provisionedCompanyCode: string | null
+  reviewedBy: string | null
+  reviewedAt: string | null
+  createdAt: string
+}

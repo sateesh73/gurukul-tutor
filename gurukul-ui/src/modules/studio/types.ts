@@ -30,7 +30,7 @@ export interface VideoPeerInfo {
 export interface VideoSignalMessage {
   fromPeerId: string
   fromName: string
-  type: 'offer' | 'answer' | 'ice'
+  type: 'offer' | 'answer' | 'ice' | 'room-ended' | 'kicked'
   payload: string
 }
 

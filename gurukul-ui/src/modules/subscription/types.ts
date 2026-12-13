@@ -80,3 +80,22 @@ export interface AccessCheckResponse {
   itemId: string
   hasAccess: boolean
 }
+
+export interface CreateCheckoutRequest {
+  productCode: string
+  subscriptionPackage: SubscriptionPackage
+  durationDays: number
+  paymentMethod?: string
+}
+
+export interface CheckoutOrderDto {
+  orderId: string
+  productCode: string
+  subscriptionPackage: string
+  durationDays: number
+  amount: number
+  paymentMethod: string
+  status: string
+  invoiceNumber: string
+  createdAt: string
+}

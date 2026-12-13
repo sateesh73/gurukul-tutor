@@ -39,9 +39,6 @@ public class ClassroomStudioController {
 
     private final String wboPublicUrl;
     private final String wboAuthSecret;
-    private final String jitsiPublicUrl;
-    private final String jitsiAppId;
-    private final String jitsiAppSecret;
     private final CourseClient courseClient;
     private final NotesService notesService;
     private final WhiteboardStateRepository whiteboardStateRepository;
@@ -50,18 +47,12 @@ public class ClassroomStudioController {
     public ClassroomStudioController(
             @Value("${app.wbo.public-url:http://localhost:8085}") String wboPublicUrl,
             @Value("${app.wbo.auth-secret:gurukul-wbo-secret-key-change-me}") String wboAuthSecret,
-            @Value("${app.jitsi.public-url:https://meet.jit.si}") String jitsiPublicUrl,
-            @Value("${app.jitsi.app-id:gurukul-tutor}") String jitsiAppId,
-            @Value("${app.jitsi.app-secret:gurukul-jitsi-jwt-secret-change-me}") String jitsiAppSecret,
             CourseClient courseClient,
             NotesService notesService,
             WhiteboardStateRepository whiteboardStateRepository,
             VideoSignalingService videoSignalingService) {
         this.wboPublicUrl = wboPublicUrl.replaceAll("/+$", "");
         this.wboAuthSecret = wboAuthSecret;
-        this.jitsiPublicUrl = jitsiPublicUrl.replaceAll("/+$", "");
-        this.jitsiAppId = jitsiAppId;
-        this.jitsiAppSecret = jitsiAppSecret;
         this.courseClient = courseClient;
         this.notesService = notesService;
         this.whiteboardStateRepository = whiteboardStateRepository;
@@ -104,30 +95,18 @@ public class ClassroomStudioController {
             @RequestParam(defaultValue = "study-room") String roomName) {
         Long companyId = RequestContext.resolveCompanyId(jwt, companyContext);
         String username = RequestContext.resolveUsername(jwt);
-        String email = RequestContext.resolveEmail(jwt);
         boolean isStaff = RequestContext.isStaff(auth, accessContext);
 
         String safeRoom = "Gurukul-" + companyId + "-" + SlugUtils.toSlug(roomName, "study-room");
         long now = Instant.now().getEpochSecond();
-
-        String jitsiJwt = JwtTokenUtils.signHs256(Map.of(
-                "aud", "jitsi",
-                "iss", jitsiAppId,
-                "sub", jitsiPublicUrl.replaceFirst("^https?://", ""),
+        String roomToken = JwtTokenUtils.signHs256(Map.of(
+                "sub", username,
                 "room", safeRoom,
+                "moderator", isStaff,
                 "iat", now,
-                "exp", now + 7200,
-                "context", Map.of(
-                        "user", Map.of(
-                                "name", username,
-                                "email", StringUtils.hasText(email) ? email : username + "@gurukul.local",
-                                "moderator", isStaff
-                        )
-                )
-        ), jitsiAppSecret);
-
-        String url = jitsiPublicUrl + "/" + safeRoom + "?jwt=" + jitsiJwt;
-        return new VideoSessionDto(url, safeRoom, jitsiJwt, username, isStaff);
+                "exp", now + 7200
+        ), wboAuthSecret);
+        return new VideoSessionDto("/studio?room=" + safeRoom, safeRoom, roomToken, username, isStaff);
     }
 
     public record SaveWhiteboardNoteRequest(String roomId, String courseId, String courseTitle, String summary, NoteVisibility visibility) {}
@@ -217,8 +196,65 @@ public class ClassroomStudioController {
         boolean isStaff = RequestContext.isStaff(auth, accessContext);
         String safeRoom = "Gurukul-" + companyId + "-" + SlugUtils.toSlug(req.roomName(), "study-room");
         String peerId = StringUtils.hasText(req.peerId()) ? req.peerId() : RequestContext.resolveUserId(jwt);
-        var peers = videoSignalingService.join(safeRoom, peerId, username, isStaff);
-        return Map.of("roomName", safeRoom, "peerId", peerId, "peers", peers);
+        var peers = videoSignalingService.join(companyId, safeRoom, peerId, username, isStaff);
+        return Map.of(
+                "roomName", safeRoom,
+                "peerId", peerId,
+                "peers", peers,
+                "iceServers", videoSignalingService.getIceServers()
+        );
+    }
+
+    @GetMapping("/video/ice-config")
+    public Map<String, Object> getVideoIceConfig() {
+        return Map.of("iceServers", videoSignalingService.getIceServers());
+    }
+
+    @GetMapping("/video/rooms")
+    public Map<String, Object> listVideoRooms(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext) {
+        Long companyId = RequestContext.resolveCompanyId(jwt, companyContext);
+        return Map.of(
+                "activeRooms", videoSignalingService.listActiveRooms(companyId),
+                "history", videoSignalingService.listSessionHistory(companyId)
+        );
+    }
+
+    @PostMapping("/video/end")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void endVideoRoom(
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication auth,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @RequestHeader(value = "X-Access-Context", required = false) String accessContext,
+            @RequestBody VideoLeaveRequest req) {
+        if (!RequestContext.isStaff(auth, accessContext)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Only moderators can end a live video session");
+        }
+        Long companyId = RequestContext.resolveCompanyId(jwt, companyContext);
+        String username = RequestContext.resolveUsername(jwt);
+        String safeRoom = "Gurukul-" + companyId + "-" + SlugUtils.toSlug(req.roomName(), "study-room");
+        videoSignalingService.endRoom(safeRoom, username);
+    }
+
+    @PostMapping("/video/kick")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void kickVideoPeer(
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication auth,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @RequestHeader(value = "X-Access-Context", required = false) String accessContext,
+            @RequestBody VideoLeaveRequest req) {
+        if (!RequestContext.isStaff(auth, accessContext)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Only moderators can remove participants");
+        }
+        Long companyId = RequestContext.resolveCompanyId(jwt, companyContext);
+        String username = RequestContext.resolveUsername(jwt);
+        String safeRoom = "Gurukul-" + companyId + "-" + SlugUtils.toSlug(req.roomName(), "study-room");
+        videoSignalingService.kickPeer(safeRoom, req.peerId(), username);
     }
 
     @PostMapping("/video/signal")
@@ -256,5 +292,26 @@ public class ClassroomStudioController {
         Long companyId = RequestContext.resolveCompanyId(jwt, companyContext);
         String safeRoom = "Gurukul-" + companyId + "-" + SlugUtils.toSlug(req.roomName(), "study-room");
         videoSignalingService.leave(safeRoom, req.peerId());
+    }
+
+    public record RecordingAttachedRequest(String roomName, String courseId, String lessonId, String title) {}
+
+    @PostMapping("/video/recording-attached")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markRecordingAttached(
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication auth,
+            @RequestHeader(value = "X-Company-Context", required = false) String companyContext,
+            @RequestHeader(value = "X-Access-Context", required = false) String accessContext,
+            @RequestBody RecordingAttachedRequest req) {
+        if (!RequestContext.isStaff(auth, accessContext)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Only teachers or admins can attach session recordings");
+        }
+        Long companyId = RequestContext.resolveCompanyId(jwt, companyContext);
+        String safeRoom = req.roomName() != null && req.roomName().startsWith("Gurukul-")
+                ? req.roomName()
+                : "Gurukul-" + companyId + "-" + SlugUtils.toSlug(req.roomName(), "study-room");
+        videoSignalingService.markRecordingAttached(safeRoom, req.courseId(), req.lessonId(), req.title());
     }
 }

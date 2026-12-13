@@ -5,6 +5,7 @@ import { Badge } from '../../shared/components/Badge'
 import { Button } from '../../shared/components/Button'
 import { Card } from '../../shared/components/Card'
 import { Input, Select } from '../../shared/components/Input'
+import { useAuth } from '../auth/AuthContext'
 import { courseApi } from '../course/courseApi'
 import type { CourseDto } from '../course/types'
 import { CodeSandboxPanel } from './CodeSandboxPanel'
@@ -16,6 +17,7 @@ import type { VideoSessionDto, WhiteboardSessionDto } from './types'
 type StudioTab = 'whiteboard' | 'video' | 'sandbox'
 
 export function ClassroomStudioPage() {
+  const { user } = useAuth()
   const [searchParams] = useSearchParams()
   const [tab, setTab] = useState<StudioTab>('whiteboard')
   const [roomId, setRoomId] = useState(() => searchParams.get('roomId') || 'doubt-session')
@@ -178,7 +180,13 @@ export function ClassroomStudioPage() {
           <GurukulVideoRoom
             roomName={videoSession.roomName}
             displayName={videoSession.displayName}
-            moderator={videoSession.moderator}
+            moderator={
+              videoSession.moderator ||
+              Boolean(user && (user.isGurukulAdmin || user.isCompanyAdmin || user.accessLevel <= 3))
+            }
+            courses={courses}
+            onNotice={setNotice}
+            onError={setError}
           />
         </Card>
       )}

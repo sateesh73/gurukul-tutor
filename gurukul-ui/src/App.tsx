@@ -4,6 +4,7 @@ import { AuthProvider } from './modules/auth/AuthContext'
 import { DashboardRedirect } from './modules/auth/DashboardRedirect'
 import { LoginPage } from './modules/auth/LoginPage'
 import { ProtectedRoute } from './modules/auth/ProtectedRoute'
+import { ResetPasswordPage } from './modules/auth/ResetPasswordPage'
 import { SignUpPage } from './modules/auth/SignUpPage'
 import { DashboardLayout } from './shared/layout/DashboardLayout'
 import { ThemeProvider } from './shared/theme/ThemeProvider'
@@ -63,6 +64,7 @@ export function App() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignUpPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
 
               <Route
                 element={

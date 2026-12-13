@@ -6,6 +6,7 @@ import type {
   ContextSwitchResponse,
   CreateCompanyRequest,
   CreateUserRequest,
+  OnboardingRequestDto,
   UpdateUserRequest,
   UserDto,
 } from './types'
@@ -92,4 +93,34 @@ export const authApi = {
 
   getAuditLogs: (limit = 25) =>
     apiClient.get<AuditLogDto[]>(`/api/v1/audit-logs?limit=${limit}`),
+
+  submitOnboardingRequest: (institutionName: string, contactEmail: string) =>
+    apiClient.post<OnboardingRequestDto>(
+      '/api/v1/auth/onboarding-requests',
+      { institutionName, contactEmail },
+      { skipAuth: true },
+    ),
+
+  getOnboardingRequests: () =>
+    apiClient.get<OnboardingRequestDto[]>('/api/v1/auth/onboarding-requests'),
+
+  approveOnboardingRequest: (id: number) =>
+    apiClient.post<OnboardingRequestDto>(`/api/v1/auth/onboarding-requests/${id}/approve`, {}),
+
+  rejectOnboardingRequest: (id: number) =>
+    apiClient.post<OnboardingRequestDto>(`/api/v1/auth/onboarding-requests/${id}/reject`, {}),
+
+  forgotPassword: (emailOrUsername: string) =>
+    apiClient.post<{ message: string }>(
+      '/api/v1/auth/forgot-password',
+      { emailOrUsername },
+      { skipAuth: true },
+    ),
+
+  resetPassword: (token: string, newPassword: string) =>
+    apiClient.post<{ message: string }>(
+      '/api/v1/auth/reset-password',
+      { token, newPassword },
+      { skipAuth: true },
+    ),
 }

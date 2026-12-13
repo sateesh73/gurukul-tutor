@@ -6,11 +6,12 @@ import { Card } from '../../shared/components/Card'
 import { Input } from '../../shared/components/Input'
 import { AuditTrailCard } from './AuditTrailCard'
 import { authApi } from './authApi'
-import type { CompanyDto, UserDto } from './types'
+import type { CompanyDto, OnboardingRequestDto, UserDto } from './types'
 
 export function GurukulAdminDashboardPage() {
   const [companies, setCompanies] = useState<CompanyDto[]>([])
   const [users, setUsers] = useState<UserDto[]>([])
+  const [onboardingRequests, setOnboardingRequests] = useState<OnboardingRequestDto[]>([])
   const [loading, setLoading] = useState(true)
   const [editingCompanyId, setEditingCompanyId] = useState<number | null>(null)
   const [name, setName] = useState('')
@@ -22,12 +23,14 @@ export function GurukulAdminDashboardPage() {
     setLoading(true)
     setError(null)
     try {
-      const [compList, userList] = await Promise.all([
+      const [compList, userList, reqList] = await Promise.all([
         authApi.getCompanies(),
         authApi.getUsers(),
+        authApi.getOnboardingRequests().catch(() => []),
       ])
       setCompanies(compList)
       setUsers(userList)
+      setOnboardingRequests(reqList)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load platform data')
     } finally {
@@ -87,6 +90,26 @@ export function GurukulAdminDashboardPage() {
       await loadData()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to delete company')
+    }
+  }
+
+  const handleApproveOnboarding = async (id: number) => {
+    setError(null)
+    try {
+      await authApi.approveOnboardingRequest(id)
+      await loadData()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to approve onboarding request')
+    }
+  }
+
+  const handleRejectOnboarding = async (id: number) => {
+    setError(null)
+    try {
+      await authApi.rejectOnboardingRequest(id)
+      await loadData()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to reject onboarding request')
     }
   }
 
@@ -246,6 +269,81 @@ export function GurukulAdminDashboardPage() {
           </form>
         </Card>
       </div>
+
+      {/* Onboarding Requests Queue */}
+      {onboardingRequests.length > 0 && (
+        <Card className="overflow-hidden p-0">
+          <div className="px-6 py-4 border-b border-outline-variant/60 flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-lg font-semibold text-ink">Onboarding Requests</h2>
+              <p className="text-xs text-ink-muted">
+                Approve to auto-provision the institution and its Company Admin account.
+              </p>
+            </div>
+            <span className="font-mono text-xs text-ink-muted">
+              {onboardingRequests.filter((r) => r.status === 'PENDING').length} pending
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-surface-low text-xs font-semibold text-ink-muted">
+                <tr>
+                  <th className="px-6 py-3">Institution</th>
+                  <th className="px-6 py-3">Contact Email</th>
+                  <th className="px-6 py-3">Status</th>
+                  <th className="px-6 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant/40">
+                {onboardingRequests.map((req) => (
+                  <tr key={req.id} className="hover:bg-surface-low/50 transition-colors">
+                    <td className="px-6 py-3.5 font-medium text-ink">{req.institutionName}</td>
+                    <td className="px-6 py-3.5 text-ink-muted">{req.contactEmail}</td>
+                    <td className="px-6 py-3.5">
+                      <Badge
+                        tone={
+                          req.status === 'APPROVED'
+                            ? 'success'
+                            : req.status === 'REJECTED'
+                              ? 'error'
+                              : 'warning'
+                        }
+                      >
+                        {req.status}
+                      </Badge>
+                    </td>
+                    <td className="px-6 py-3.5 text-right space-x-2">
+                      {req.status === 'PENDING' ? (
+                        <>
+                          <Button
+                            type="button"
+                            className="px-2.5 py-1 text-xs"
+                            onClick={() => handleApproveOnboarding(req.id)}
+                          >
+                            Approve &amp; Provision
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="px-2.5 py-1 text-xs text-danger"
+                            onClick={() => handleRejectOnboarding(req.id)}
+                          >
+                            Reject
+                          </Button>
+                        </>
+                      ) : (
+                        <span className="font-mono text-xs text-ink-muted">
+                          {req.provisionedCompanyCode ?? req.reviewedBy ?? 'Reviewed'}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       {/* Platform Users Table */}
       <Card className="overflow-hidden p-0">
