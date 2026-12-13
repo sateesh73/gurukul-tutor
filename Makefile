@@ -79,6 +79,17 @@ local-up: up tunnel-up ## [GLOBAL] Start local stack (infra + all microservices 
 
 local-down: tunnel-down down ## [GLOBAL] Stop local stack (Cloudflare Tunnel + all microservices + infra)
 
+prod-up: ## [GLOBAL] Start production stack using .env.prod and docker-compose.prod.yml (no exposed DB/internal ports)
+	@ENV_FILE=$${ENV_FILE:-.env.prod}; \
+	if [ ! -f "$$ENV_FILE" ]; then echo "Missing $$ENV_FILE (copy .env.prod.example to $$ENV_FILE first)"; exit 1; fi; \
+	docker compose --env-file "$$ENV_FILE" -f infra/docker-compose.yml up -d; \
+	docker compose --env-file "$$ENV_FILE" -f apps/docker-compose.yml -f apps/docker-compose.prod.yml up -d --build
+
+prod-down: ## [GLOBAL] Stop production stack
+	@ENV_FILE=$${ENV_FILE:-.env.prod}; \
+	docker compose --env-file "$$ENV_FILE" -f apps/docker-compose.yml -f apps/docker-compose.prod.yml down; \
+	docker compose --env-file "$$ENV_FILE" -f infra/docker-compose.yml down
+
 restart: down up ## [GLOBAL] Clean restart of the entire stack
 
 build: ## [GLOBAL] Build all microservices (or pass SERVICE=<name>)
@@ -370,7 +381,7 @@ git-status: ## [TOOL] Display git working tree status
 # ---------------------------------------------------------------------
 # Phony Targets Declaration
 # ---------------------------------------------------------------------
-.PHONY: help up down local-up local-down restart build test clean ps health smoke-test perf-test load-test load-test-100k \
+.PHONY: help up down local-up local-down prod-up prod-down restart build test clean ps health smoke-test perf-test load-test load-test-100k \
         tunnel-up tunnel-down tunnel-logs \
         infra infra-up infra-down infra-restart infra-logs infra-ps \
         backend backend-up backend-down backend-restart backend-build backend-test backend-logs backend-ps \

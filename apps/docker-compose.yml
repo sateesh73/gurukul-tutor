@@ -9,6 +9,7 @@ services:
     environment:
       - SERVER_PORT=8761
       - EUREKA_HOSTNAME=registry-service
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8761/actuator/health || exit 1"]
@@ -32,10 +33,11 @@ services:
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
       - KEYCLOAK_URL=http://keycloak:8080
-      - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8080,https://gurukul73.dpdns.org
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:8080,https://gurukul73.dpdns.org}
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
     depends_on:
       registry-service:
         condition: service_healthy
@@ -63,12 +65,13 @@ services:
       - DB_USERNAME=authuser
       - DB_PASSWORD=authpass
       - SERVER_PORT=8040
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       # Use internal container port 8080 when talking to 'keycloak' over Docker network
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
       # Ensure Spring Security validates the browser-facing issuer URL while fetching keys internally
-      - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8081/realms/gurukul
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
@@ -105,10 +108,11 @@ services:
       - DB_USERNAME=courseuser
       - DB_PASSWORD=coursepass
       - SERVER_PORT=8041
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
-      - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8081/realms/gurukul
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
@@ -155,10 +159,11 @@ services:
       - DB_USERNAME=subscriptionuser
       - DB_PASSWORD=subscriptionpass
       - SERVER_PORT=8042
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
-      - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8081/realms/gurukul
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
@@ -192,10 +197,11 @@ services:
       - MONGO_PASS=quizpass
       - MONGO_AUTH_DB=quizdb
       - SERVER_PORT=8043
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
-      - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8081/realms/gurukul
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
@@ -231,10 +237,11 @@ services:
       - MONGO_PASS=resourcepass
       - MONGO_AUTH_DB=resourcedb
       - SERVER_PORT=8044
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
       - KEYCLOAK_HOST=keycloak
       - KEYCLOAK_PORT=8080
-      - KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/gurukul
-      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://localhost:8081/realms/gurukul
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/gurukul}
       - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/gurukul/protocol/openid-connect/certs
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
@@ -250,11 +257,11 @@ services:
       - MEILISEARCH_API_KEY=${MEILI_MASTER_KEY:-gurukul-meili-master-key}
       - MINIO_ENABLED=${MINIO_ENABLED:-true}
       - MINIO_ENDPOINT=${MINIO_ENDPOINT:-http://minio:9000}
-      - MINIO_PUBLIC_URL=${MINIO_PUBLIC_URL:-http://localhost:9000}
+      - MINIO_PUBLIC_URL=${MINIO_PUBLIC_URL:-/minio}
       - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
       - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minioadmin123}
       - MINIO_BUCKET=${MINIO_BUCKET:-gurukul-materials}
-      - WBO_PUBLIC_URL=${WBO_PUBLIC_URL:-http://localhost:8085}
+      - WBO_PUBLIC_URL=${WBO_PUBLIC_URL:-/wbo}
       - WBO_AUTH_SECRET=${WBO_AUTH_SECRET:-gurukul-wbo-secret-key-change-me}
       - JITSI_PUBLIC_URL=${JITSI_PUBLIC_URL:-https://meet.jit.si}
       - JITSI_APP_ID=${JITSI_APP_ID:-gurukul-tutor}
@@ -278,6 +285,8 @@ services:
       context: ..
       dockerfile: gurukul-ui/Dockerfile
     container_name: gurukul-ui
+    environment:
+      - KEYCLOAK_PUBLIC_HOST=${KEYCLOAK_PUBLIC_HOST:-localhost:8081}
     ports:
       - "3000:80"
     restart: unless-stopped

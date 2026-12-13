@@ -1,0 +1,27 @@
+# Production override for apps/docker-compose.yml
+# Keeps internal microservices private on gurukul-net (only gurukul-ui / cloudflared exposed)
+services:
+  registry-service:
+    ports: !reset []
+
+  gatway-service:
+    ports: !reset []
+
+  auth-service:
+    ports: !reset []
+
+  course-service:
+    ports: !reset []
+
+  subscription-service:
+    ports: !reset []
+
+  quiz-service:
+    ports: !reset []
+
+  resource-service:
+    ports: !reset []
+
+  gurukul-ui:
+    ports:
+      - "80:80"

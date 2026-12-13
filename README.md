@@ -1,6 +1,6 @@
 # Gurukul Tutor - Microservices Platform
 
-A modular, multi-tenant Java 27 & Spring Boot 4 microservices monorepo designed for the **Gurukul Tutor** educational and learning platform.
+A modular, multi-tenant Java 27 & Spring Boot 4 microservices monorepo with React/Vite UI (`gurukul-ui`), API Gateway rate limiting & bot protection, Testcontainers + REST Assured functional tests, Grafana k6 load testing, and profile-based local/VPS deployment.
 
 ---
 
@@ -8,69 +8,62 @@ A modular, multi-tenant Java 27 & Spring Boot 4 microservices monorepo designed 
 
 ```mermaid
 flowchart TD
-    Client["Client / API Consumer / Postman"]
-    Keycloak["Keycloak IAM (Port 8081)<br/>Realm: gurukul"]
-    AuthService["Auth Service (Port 8040)<br/>Spring Boot 4.1.2 / Java 27"]
-    CourseService["Course Service (Port 8041)<br/>Spring Boot 4.2.0 / Java 27"]
-    SubService["Subscription Service (Port 8042)<br/>Spring Boot 4.2.0 / Java 27"]
-    Postgres["PostgreSQL 18 (Port 5432)<br/>DB: authdb"]
-    MongoCourse["MongoDB 8 (Port 27017)<br/>DB: coursedb (courseuser)"]
-    MongoSub["MongoDB 8 (Port 27017)<br/>DB: subscriptiondb (subscriptionuser)"]
-    Testcontainers["Testcontainers (Docker)<br/>postgres:18-alpine, mongo:8, keycloak:26.8.2"]
+    Browser["Browser / Mobile Client"]
+    Tunnel["Cloudflare Tunnel / VPS Reverse Proxy"]
+    UI["Gurukul UI (Nginx :3000 / :80)<br/>Proxies /api/v1, /realms, /wbo, /minio"]
+    GW["Gateway Service (:8080)<br/>Redis Rate Limiter + Bot Guard + JWT Revocation + Circuit Breakers"]
+    Eureka["Registry Service (Eureka :8761)"]
+    Keycloak["Keycloak IAM (:8081)<br/>Realm: gurukul"]
+    Auth["Auth Service (:8040)<br/>PostgreSQL: authdb"]
+    Course["Course Service (:8041)<br/>PostgreSQL: coursedb + MinIO"]
+    Sub["Subscription Service (:8042)<br/>PostgreSQL: subscriptiondb"]
+    Quiz["Quiz Service (:8043)<br/>MongoDB: quizdb"]
+    Resource["Resource Service (:8044)<br/>MongoDB: resourcedb + Meilisearch + WBO + Sandbox"]
+    Redis["Redis 7 (Cache, Rate Limit, Bot Guard, Token Revocation)"]
+    Rabbit["RabbitMQ 4 (Async Domain Events)"]
 
-    Client -- "1. Authenticate (Password / Client Credentials)" --> Keycloak
-    Keycloak -- "2. Signed JWT (sub, roles, company_id)" --> Client
-    Client -- "3. Bearer JWT" --> AuthService
-    Client -- "3. Bearer JWT" --> CourseService
-    Client -- "3. Bearer JWT" --> SubService
-    AuthService -- "Validates Token via JWKS" --> Keycloak
-    CourseService -- "Validates Token via JWKS" --> Keycloak
-    SubService -- "Validates Token via JWKS" --> Keycloak
-    AuthService --> Postgres
-    CourseService --> MongoCourse
-    SubService --> MongoSub
-    AuthService -. "Tests" .-> Testcontainers
-    CourseService -. "Tests" .-> Testcontainers
-    SubService -. "Tests" .-> Testcontainers
+    Browser --> Tunnel --> UI
+    UI --> GW
+    UI --> Resource
+    GW -- "lb:// service discovery" --> Eureka
+    GW --> Redis
+    GW --> Keycloak
+    GW --> Auth
+    GW --> Course
+    GW --> Sub
+    GW --> Quiz
+    GW --> Resource
+    Auth --> Rabbit
+    Course --> Rabbit
+    Sub --> Rabbit
+    Quiz --> Rabbit
+    Resource --> Rabbit
 ```
 
-### Core Backend Services
+### Core Services & Infrastructure
 
-1. **`auth-service` (Port `8040`)**:
-   - **Spring Boot 4.1.2** on **Java 27** with **PostgreSQL 18**.
-   - Package-by-feature structure (`company`, `user`, `security`, `config`, `web`, `dto`, `exception`) with package-protected internals.
-   - Multi-tenant company & user management, `Access` levels `1..5` (`ADMIN`, `ASSOCIATE`, `TEACHER`, `STUDENT`, `TEMP`), and automatic company admin provisioning via `CompanyCreatedEvent`.
-   - Dual-channel JWT validation and custom JSON `401` / `403` error handlers.
-
-2. **`course-service` (Port `8041`)**:
-   - **Spring Boot 4.2.0** on **Java 27** with **MongoDB 8** (`coursedb` / `courseuser`).
-   - Package-by-feature structure (`course`, `progress`, `security`, `web`, `dto`, `exception`) with package-protected internals.
-   - Company-isolated Course CRUD, lifecycle (`DRAFT`, `PUBLISHED`, `ARCHIVED`), curriculum modules & lessons (`TEXT`, `VIDEO`, `PDF`, `QUIZ`, `LIVE`), multipart video upload & storage (`LessonStorageService`), batch/cohort filtering, instructor ownership scoping, and student progress & certificate generation (`CERT-*`).
-   - Hardened security with `RoleHierarchy`, explicit CORS, security headers, and `/actuator/health` & `/actuator/info` public access.
-
-3. **`subscription-service` (Port `8042`)**:
-   - **Spring Boot 4.2.0** on **Java 27** with **MongoDB 8** (`subscriptiondb` / `subscriptionuser`).
-   - Package-by-feature structure (`product`, `subscription`, `security`, `web`, `dto`, `exception`) with package-protected internals.
-   - **Platform Products** (`COURSE`, `NOTES`, `ONLINE_VIDEO`, etc.) managed exclusively by **Gurukul Admin** (`ROLE_GURUKUL_ADMIN` or `ROLE_ADMIN` in company `1`).
-   - **Two-Tier Subscriptions**:
-     - **Company (B2B)**: Companies enroll in platform products; Gurukul Admin manages/cancels platform subscriptions.
-     - **Student (B2C)**: Students subscribe to `SILVER`/`GOLD`/`PLATINUM` packages or purchase standalone items (`NONE`) only after their company has acquired that product.
-   - Immutable `PurchaseOrder` audit trail, `[AUDIT]` logging, `Cache-Control: no-store`, CSP, `Referrer-Policy: no-referrer`, and `sub` claim validation.
-
-4. **Infrastructure (`infra/`)**:
-   - **PostgreSQL 18** (`postgres:18-alpine`): relational storage for `auth-service` (`init-db/01-init.sql`).
-   - **MongoDB 8** (`mongo:8`): isolated per-service databases and least-privilege users (`init-mongo/01-init.js` creates `courseuser` on `coursedb` and `subscriptionuser` on `subscriptiondb`).
-   - **Keycloak 26.8.2** (`quay.io/keycloak/keycloak:26.8.2`): OIDC identity and access management on port `8081`.
-   - **Smoke Test (`infra/smoke-test.sh`)**: verifies PostgreSQL, MongoDB per-service user authentication & cross-DB isolation, Keycloak OIDC discovery, and service `/actuator/health` endpoints.
+1. **`registry-service` (Port `8761`)**: Netflix Eureka service discovery server used by `gatway-service` (`lb://<service-name>`).
+2. **`gatway-service` (Port `8080`)**: Spring Cloud Gateway (WebFlux) edge layer:
+   - **Multi-Tenant Redis Rate Limiting (`RateLimitConfig`)**: Token-bucket isolation per `tenant:<company>:user:<principal>` (`100 req/s`, burst `200`) and strict per-IP rate limiting on `/api/v1/auth/**` & `/realms/**` (`5 req/s`, burst `15`), with fail-open fallback if Redis restarts.
+   - **Bot & Brute-Force Login Guard (`LoginBruteForceGuardFilter`)**: Rejects missing/scanner `User-Agent` requests and blocks IPs exceeding failed login thresholds (`bot:block:ip:<ip>`) with `429 Too Many Requests` + `Retry-After` at the edge before traffic reaches Keycloak or `auth-service`.
+   - **Redis Token Security (`RedisTokenSecurityFilter` & `POST /api/v1/gateway/session/revoke`)**: Instant JWT revocation check (`auth:revoked:<tokenKey>`) and short-lived session caching without hitting `auth-service` DB.
+   - **Resilience4j Circuit Breakers & Bulkhead**: Per-service circuit breakers with `/fallback/{service}` (`503`) and `maxConcurrentCalls: 250`.
+3. **`auth-service` (Port `8040`, PostgreSQL `authdb`)**: Multi-tenant companies, users, `Access` levels `1..5`, context switching, audit logs, and Keycloak sync.
+4. **`course-service` (Port `8041`, PostgreSQL `coursedb`, MinIO)**: Company-isolated courses, modules, lessons, video uploads/streaming (`/media/**`), progress & certificates (`CERT-*`), and code sandbox.
+5. **`subscription-service` (Port `8042`, PostgreSQL `subscriptiondb`)**: Platform products (`COURSE`, `NOTES`, etc.), B2B company enrollment, B2C student packages/items, and immutable `PurchaseOrder` audit history.
+6. **`quiz-service` (Port `8043`, MongoDB `quizdb`)**: Quizzes, timed attempts, scoring/analytics, and reviews.
+7. **`resource-service` (Port `8044`, MongoDB `resourcedb`)**: Notes & folders, course study materials (MinIO), attendance & calendar + 1-on-1 doubt slots, chat rooms (Rocket.Chat integration), search (Meilisearch), collaborative whiteboard (WBO), code sandbox, video signaling, and notifications.
+8. **`gurukul-ui` (Port `3000` local / `80` prod)**: React + Vite SPA served by Nginx, with relative reverse proxies for `/api/v1/`, `/media/`, `/realms/`, `/wbo/`, and `/minio/`.
+9. **Infrastructure (`infra/docker-compose.yml`)**: PostgreSQL 18, MongoDB 8, Redis 7, RabbitMQ 4, Keycloak 26.8.2, Meilisearch, MinIO, WBO Whiteboard, and Code Sandbox.
 
 ---
 
 ## Prerequisites
 
-- **Java 27 SDK** (managed via SDKMAN recommended)
+- **Java 27 SDK**
 - **Docker** and **Docker Compose v2+**
-- **Maven 3.9+** (or use each service's `./mvnw` wrapper)
-- **curl** and **jq** (for API & health testing)
+- **Maven 3.9+** (or each service's `./mvnw` wrapper)
+- **curl**, **jq**, **python3** (for smoke & performance scripts)
 
 ---
 
@@ -78,177 +71,116 @@ flowchart TD
 
 ```
 gurukul-tutor/
-├── Makefile                       # Root automation for build, test, smoke-test, and docker operations
-├── README.md                      # Platform documentation
+├── Makefile                        # Automation: local-up, prod-up, test, smoke-test, perf-test, load-test
+├── .env.local.example              # Local/dev environment profile template
+├── .env.prod.example               # Production/VPS environment profile template
 ├── apps/
-│   └── docker-compose.yml         # Backend services deployment (8040, 8041, 8042)
+│   ├── docker-compose.yml          # Parameterized app stack + cloudflared
+│   └── docker-compose.prod.yml     # Production override (closes internal ports, exposes UI only)
 ├── infra/
-│   ├── docker-compose.yml         # PostgreSQL 18, MongoDB 8, Keycloak 26.8.2
-│   ├── init-db/
-│   │   └── 01-init.sql            # PostgreSQL DDL schema initialization
-│   ├── init-mongo/
-│   │   └── 01-init.js             # MongoDB per-service DBs & least-privilege users
-│   ├── smoke-test.sh              # Infra & service health/isolation smoke tests
-│   └── README.md                  # Infrastructure guide
-├── auth-service/                  # Port 8040 (PostgreSQL)
-│   ├── Dockerfile
-│   ├── pom.xml
-│   └── src/
-├── course-service/                # Port 8041 (MongoDB: coursedb)
-│   ├── Dockerfile
-│   ├── pom.xml
-│   └── src/
-└── subscription-service/          # Port 8042 (MongoDB: subscriptiondb)
-    ├── Dockerfile
-    ├── pom.xml
-    └── src/
+│   ├── docker-compose.yml          # Postgres, MongoDB, Redis, RabbitMQ, Keycloak, Meilisearch, MinIO, WBO, Sandbox
+│   ├── k6/load-test.js             # Grafana k6 multi-tenant, rate-limit & bot-flood load test
+│   ├── smoke-test.sh               # Infra, DB isolation & service health smoke tests
+│   └── perf-test.sh                # Observability, circuit-breaker & concurrency benchmarks
+├── gurukul-ui/
+│   ├── Dockerfile                  # Nginx template with KEYCLOAK_PUBLIC_HOST envsubst
+│   └── nginx.conf                  # Relative proxies (/api/v1, /realms, /wbo, /minio, /media)
+├── registry-service/               # Port 8761 (Eureka)
+├── gatway-service/                 # Port 8080 (Spring Cloud Gateway + Redis + Resilience4j)
+├── auth-service/                   # Port 8040 (PostgreSQL: authdb)
+├── course-service/                 # Port 8041 (PostgreSQL: coursedb)
+├── subscription-service/           # Port 8042 (PostgreSQL: subscriptiondb)
+├── quiz-service/                   # Port 8043 (MongoDB: quizdb)
+└── resource-service/               # Port 8044 (MongoDB: resourcedb)
 ```
 
 ---
 
-## Monorepo Microservices & Makefile Architecture
+## Makefile Command Reference
 
-The root [Makefile](file:///home/sateesh/Projects/gurukul-tutor/Makefile) auto-detects every Maven microservice containing a `pom.xml` (`auth-service`, `course-service`, `subscription-service`) and generates lifecycle targets (`<service>-up`, `<service>-down`, `<service>-build`, `<service>-test`, `<service>-clean`, `<service>-run`, `<service>-logs`, `<service>-restart`).
-
-### Command Reference
-
-#### 1. Global Commands
+### 1. Stack & Profile Lifecycle
 
 | Command | Description |
 | :--- | :--- |
-| `make up` | Starts infrastructure (PostgreSQL, MongoDB, Keycloak) and all application containers. |
-| `make down` | Stops and removes all application and infrastructure containers. |
-| `make restart` | Clean restart of the entire stack. |
-| `make test` | Runs Testcontainers unit, integration, and E2E tests across **all** backend services. |
-| `make build` | Packages JARs and builds Docker images across **all** microservices. |
-| `make clean` | Cleans `target/` directories across **all** microservices. |
-| `make ps` | Displays status of all infrastructure and application containers. |
-| `make health` | Queries `/actuator/health` on ports `8040`, `8041`, and `8042`. |
+| `make local-up` | Starts infra + all microservices + Cloudflare Tunnel (`https://gurukul73.dpdns.org`). |
+| `make local-down` | Stops Cloudflare Tunnel + all microservices + infra. |
+| `make up` / `make down` | Starts/stops infra + all microservices (without Cloudflare Tunnel). |
+| `make prod-up` / `make prod-down` | Starts/stops the production stack using `.env.prod` + `apps/docker-compose.prod.yml`. |
+| `make tunnel-up` / `make tunnel-down` / `make tunnel-logs` | Manage and inspect the `gurukul-cloudflared` container. |
+| `make ps` / `make health` | Shows container status and `/actuator/health` across all services. |
 
-#### 2. Infrastructure Commands
+### 2. Testing, Observability & Load Testing
 
 | Command | Description |
 | :--- | :--- |
-| `make infra-up` / `make infra` | Starts `gurukul-postgres`, `gurukul-mongodb`, and `gurukul-keycloak`. |
-| `make infra-down` | Stops infrastructure containers. |
-| `make infra-restart` | Restarts infrastructure containers. |
-| `make infra-logs` | Streams live logs from infrastructure containers. |
-| `make infra-ps` | Displays status of infrastructure containers. |
-| `make smoke-test` | Verifies PostgreSQL, MongoDB per-service user isolation, Keycloak OIDC, and service health. |
+| `make test` | Runs unit, Testcontainers, and REST Assured functional tests across all services (`SERVICE=<name>` for one). |
+| `make smoke-test` | Verifies Postgres, MongoDB per-service user isolation, Redis, RabbitMQ, Keycloak, MinIO, Meilisearch, WBO, and all services. |
+| `make perf-test` | Checks `/actuator/metrics`, `/actuator/circuitbreakers`, correlation IDs, and concurrent throughput across all routes. |
+| `make load-test` | Runs **Grafana k6** (`grafana/k6:latest` Docker) with 5,000 requests testing multi-tenant APIs, noisy-tenant `429` throttling, and bot login blocking. |
+| `make load-test-100k` | Runs the full **1 lakh (100,000) request** Grafana k6 stress test (`TOTAL_REQUESTS=100000 VUS=100`). |
 
-#### 3. Per-Service Lifecycle Commands (`<service>-<action>`)
+### 3. Testing with REST Assured & Testcontainers
 
-Replace `<service>` with `auth-service`, `course-service`, or `subscription-service`:
-
-```bash
-make course-service-test          # Run course-service Testcontainers suite
-make subscription-service-test    # Run subscription-service Testcontainers suite
-make auth-service-up              # Start auth-service container (and infra)
-make test SERVICE=course-service  # Run tests for a specific service
-```
-
-#### 4. Developer & Token Helpers
-
-| Command | Description |
-| :--- | :--- |
-| `make keycloak-token-client` | Fetches a signed Keycloak JWT using `client_credentials` grant. |
-| `make keycloak-token-user` | Fetches a signed Keycloak JWT using `password` grant for user `sateesh`. |
-| `make keycloak-init-user` | Provisions default admin user `sateesh` with `ADMIN` & `GURUKUL_ADMIN` roles in Keycloak. |
-
----
-
-## Authentication, Role Hierarchy & Multi-Tenancy
-
-### Role Hierarchy & Access Levels
-
-- `GURUKUL_ADMIN` (Platform Superadmin — manages partner companies, platform products, and cross-company subscriptions)
-- `ADMIN (1)` > `ASSOCIATE (2)` > `TEACHER (3)` > `STUDENT (4)` > `TEMP (5)`
-
-### Company Data Isolation
-
-- Every service extracts the immutable user ID from the JWT `sub` claim and tenant boundary from the `company_id` claim.
-- **`auth-service`**: Users and companies are isolated per `company_id`; only Gurukul Admin can register or list all companies.
-- **`course-service`**: Courses, lessons, and student progress are strictly scoped by `companyId`. Access levels `1..3` (`ADMIN`, `ASSOCIATE`, `TEACHER`) can mutate courses/lessons; `TEACHER` mutations are further scoped to assigned `instructorIds`; students only see `PUBLISHED` courses within their own company.
-- **`subscription-service`**: Only Gurukul Admin can create/update platform `Product`s or cancel company subscriptions. Company Admins enroll their company in a product; students under that company can only subscribe to packages or purchase items under products their company has actively acquired.
-
----
-
-## API Endpoints
-
-### `auth-service` (`http://localhost:8040`)
-
-| Method | Endpoint | Description | Access |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/actuator/health`, `/actuator/info` | Health & metadata | Public |
-| `GET` | `/api/v1/auth/me` | Current user profile from JWT claims | Authenticated |
-| `GET`, `POST`, `PUT`, `DELETE` | `/api/v1/users/**` | Company-scoped user management | Authenticated |
-| `GET`, `POST`, `PUT`, `DELETE` | `/api/v1/companies/**` | Company management (`POST`/`DELETE`: Gurukul Admin) | Authenticated |
-
-### `course-service` (`http://localhost:8041`)
-
-| Method | Endpoint | Description | Access |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/actuator/health`, `/actuator/info` | Health & metadata (`ADMIN` for other `/actuator/**`) | Public |
-| `GET` | `/api/v1/courses`, `/api/v1/courses/page`, `/api/v1/courses/{courseId}` | List/get company courses (filters: `?subscriptionPackage=`, `?batchId=`) | Authenticated |
-| `POST`, `PUT`, `DELETE` | `/api/v1/courses/**` | Create, update, delete company courses | `TEACHER`+ (levels 1–3) |
-| `PATCH` | `/api/v1/courses/{courseId}/status?status=PUBLISHED\|DRAFT\|ARCHIVED` | Transition course lifecycle status | `TEACHER`+ (levels 1–3) |
-| `GET` | `/api/v1/courses/{courseId}/lessons/{lessonId}/content` | Fetch text content & media access URL | Authenticated |
-| `GET` | `/api/v1/courses/{courseId}/modules/{moduleId}/lessons/**` | List or fetch lessons in a module | Authenticated |
-| `POST`, `PUT`, `DELETE` | `/api/v1/courses/{courseId}/modules/{moduleId}/lessons/**` | Create/update/delete `TEXT` or `VIDEO` lessons | `TEACHER`+ (levels 1–3) |
-| `POST` | `/api/v1/courses/{courseId}/modules/{moduleId}/lessons/upload` | Multipart video upload (`file`, `title`, `durationMinutes`, `preview`, `textContent`) | `TEACHER`+ (levels 1–3) |
-| `POST` | `/api/v1/courses/{courseId}/modules/{moduleId}/lessons/{lessonId}/video` | Replace video on an existing lesson | `TEACHER`+ (levels 1–3) |
-| `POST` | `/api/v1/progress/courses/{courseId}/lessons/{lessonId}/complete` | Mark lesson complete & issue `CERT-*` at 100% | Authenticated |
-| `GET` | `/api/v1/progress/courses/{courseId}`, `/api/v1/progress/me` | View course or overall student progress | Authenticated |
-
-### `subscription-service` (`http://localhost:8042`)
-
-| Method | Endpoint | Description | Access |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/actuator/health`, `/actuator/info` | Health & metadata (`ADMIN` for other `/actuator/**`) | Public |
-| `GET` | `/api/v1/products` | List active platform products (all for Gurukul Admin) | Authenticated |
-| `POST`, `PUT` | `/api/v1/products/**` | Create or update platform products & pricing | **Gurukul Admin** |
-| `POST` | `/api/v1/subscriptions/companies/enroll` | Enroll caller's company in a platform product | `ADMIN` |
-| `GET` | `/api/v1/subscriptions/companies/me`, `.../products/{code}/active` | View caller's company product subscriptions | Authenticated |
-| `GET`, `DELETE` | `/api/v1/subscriptions/admin/companies/{companyId}/**` | Inspect or cancel any company's product subscription | **Gurukul Admin** |
-| `POST` | `/api/v1/subscriptions/students/packages` | Student subscribes to `SILVER`/`GOLD`/`PLATINUM` for a product | Authenticated |
-| `POST` | `/api/v1/subscriptions/students/items` | Student purchases standalone item (e.g., `NONE` course) | Authenticated |
-| `DELETE` | `/api/v1/subscriptions/students/products/{code}/package` | Cancel student package (retains purchased items) | Authenticated |
-| `GET` | `/api/v1/subscriptions/students/me`, `.../access` | View student subscriptions & check item access | Authenticated |
-| `GET` | `/api/v1/subscriptions/me/orders` | View user's `PurchaseOrder` audit history | Authenticated |
-
----
-
-## Live Testing with Keycloak Tokens
+Each API service (`auth-service`, `course-service`, `subscription-service`, `quiz-service`, `resource-service`, `gatway-service`) includes a package-protected `RestAssuredApiClient` and `*RestAssuredIntegrationTest` in `src/test/` covering all REST endpoints against ephemeral Testcontainers (`postgres:18-alpine`, `mongo:8`, `rabbitmq:4-management-alpine`, `cgr.dev/chainguard/minio:latest`, `quay.io/keycloak/keycloak:26.8.2`):
 
 ```bash
-# 1. Test unauthenticated request (expect 401)
-curl -i http://localhost:8040/api/v1/users
-
-# 2. Obtain a JWT token
-TOKEN=$(make keycloak-token-client)
-USER_TOKEN=$(make keycloak-token-user)
-
-# 3. Call protected endpoints across services
-curl -i -H "Authorization: Bearer $USER_TOKEN" http://localhost:8040/api/v1/auth/me
-curl -i -H "Authorization: Bearer $USER_TOKEN" http://localhost:8041/api/v1/courses
-curl -i -H "Authorization: Bearer $USER_TOKEN" http://localhost:8042/api/v1/products
-```
-
----
-
-## Testing with Testcontainers
-
-All three backend services run unit, integration, and real-Keycloak E2E functional tests against ephemeral Docker containers via Testcontainers (`postgres:18-alpine`, `mongo:8`, `quay.io/keycloak/keycloak:26.8.2`):
-
-```bash
-# Run all backend test suites
-make test
-
-# Or per service
 make auth-service-test
 make course-service-test
 make subscription-service-test
-
-# Verify running Docker infrastructure & MongoDB per-service user isolation
-make smoke-test
+make quiz-service-test
+make resource-service-test
+make gatway-service-test
 ```
+
+---
+
+## Deploying to a Private VPS (Hostinger, DigitalOcean, Hetzner, etc.)
+
+### Step 1: Prepare the VPS
+1. Provision an Ubuntu/Debian VPS (recommended: **4 vCPU / 8 GB RAM+** for all microservices + infra) with Docker & Docker Compose v2 installed.
+2. Clone the repository on the VPS:
+   ```bash
+   git clone <your-repo-url> gurukul-tutor
+   cd gurukul-tutor
+   ```
+
+### Step 2: Configure the Production Environment (`.env.prod`)
+1. Copy the production template and edit all secrets and your domain:
+   ```bash
+   cp .env.prod.example .env.prod
+   nano .env.prod
+   ```
+2. Set your domain and strong passwords in `.env.prod`:
+   - `PUBLIC_DOMAIN=yourdomain.com`
+   - `KEYCLOAK_HOSTNAME=yourdomain.com`
+   - `KEYCLOAK_PUBLIC_HOST=yourdomain.com`
+   - `KEYCLOAK_ISSUER_URI=https://yourdomain.com/realms/gurukul`
+   - `CORS_ALLOWED_ORIGINS=https://yourdomain.com`
+   - Replace every `CHANGE_ME_*` secret (`KEYCLOAK_ADMIN_PASSWORD`, `MEDIA_SIGNING_SECRET`, `MINIO_ROOT_PASSWORD`, `MEILI_MASTER_KEY`, `WBO_AUTH_SECRET`, `JITSI_APP_SECRET`).
+
+### Step 3: Choose How to Expose HTTPS
+
+#### Option A: Using Cloudflare Tunnel (Recommended — Zero Open Inbound Ports)
+1. Keep your VPS firewall locked down (only SSH port `22` open via `ufw allow 22 && ufw enable`).
+2. Add your Cloudflare Tunnel token (`CLOUDFLARE_TUNNEL_TOKEN=...`) to `.env.prod`.
+3. In Cloudflare Zero Trust → Tunnels → Routes, point `yourdomain.com` → `http://gurukul-ui:80`.
+4. Start the stack and tunnel:
+   ```bash
+   make prod-up
+   ENV_FILE=.env.prod docker compose --env-file .env.prod -f apps/docker-compose.yml -f apps/docker-compose.prod.yml up -d cloudflared
+   ```
+
+#### Option B: Direct VPS Public IP with Caddy / Nginx + Let's Encrypt
+1. Point your domain's DNS `A` record to your VPS public IP (`80` and `443` open in `ufw`).
+2. Start the production stack (which binds `gurukul-ui` on port `80` and keeps all DBs, Redis, RabbitMQ, and backend services private on `gurukul-net`):
+   ```bash
+   make prod-up
+   ```
+3. Put **Caddy** (automatic HTTPS) or **Nginx + Certbot** on the host in front of `http://127.0.0.1:80` (or bind `gurukul-ui` behind your host reverse proxy) so all traffic terminates TLS cleanly on `https://yourdomain.com`.
+
+### Step 4: Verify the Deployment
+```bash
+make smoke-test
+make perf-test
+```
+Then open `https://yourdomain.com` and confirm login (`/realms/gurukul/...`), APIs (`/api/v1/...`), Whiteboard (`/wbo/`), and MinIO media (`/minio/...`) all load over HTTPS.

@@ -18,8 +18,11 @@ RUN npm run build
 # ==============================================================================
 FROM nginx:1.27-alpine
 
+ENV KEYCLOAK_PUBLIC_HOST=localhost:8081 \
+    NGINX_ENVSUBST_FILTER=KEYCLOAK_PUBLIC_HOST
+
 RUN rm -f /etc/nginx/conf.d/default.conf
-COPY gurukul-ui/nginx.conf /etc/nginx/conf.d/default.conf
+COPY gurukul-ui/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80
