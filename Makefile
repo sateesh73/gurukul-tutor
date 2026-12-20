@@ -79,6 +79,19 @@ local-up: up tunnel-up ## [GLOBAL] Start local stack (infra + all microservices 
 
 local-down: tunnel-down down ## [GLOBAL] Stop local stack (Cloudflare Tunnel + all microservices + infra)
 
+demo-up: ## [GLOBAL] One-command Codespace/demo start (infra + Keycloak init + apps + Cloudflare Tunnel)
+	@if [ ! -f .env ]; then echo "Missing .env! Create .env with CLOUDFLARE_TUNNEL_TOKEN first."; exit 1; fi
+	docker compose --env-file .env -f infra/docker-compose.yml up -d
+	@echo "Waiting for Keycloak on :8081..."
+	@until curl -sf http://localhost:8081/realms/master/.well-known/openid-configuration >/dev/null 2>&1; do sleep 2; done
+	@bash infra/init-keycloak.sh
+	COMPOSE_PARALLEL_LIMIT=2 docker compose --env-file .env -f apps/docker-compose.yml up -d --build
+	@echo "---------------------------------------------------------------------"
+	@echo "  Demo is LIVE: https://gurukul73.dpdns.org (sateesh / admin123)"
+	@echo "---------------------------------------------------------------------"
+
+demo-down: local-down ## [GLOBAL] Stop demo stack (Cloudflare Tunnel + all microservices + infra)
+
 local-prune: local-down ## [GLOBAL] Prune local images/containers/cache (keeps DB volumes) and rebuild from scratch
 	docker system prune -a -f && docker builder prune -a -f
 	@$(MAKE) local-up
@@ -199,7 +212,7 @@ endif
 # Infrastructure Commands (PostgreSQL, MongoDB & Keycloak)
 # ---------------------------------------------------------------------
 infra-up: ## [INFRA] Start infrastructure containers (PostgreSQL + MongoDB + Keycloak)
-	docker compose -f infra/docker-compose.yml up -d
+	@if [ -f .env ]; then docker compose --env-file .env -f infra/docker-compose.yml up -d; else docker compose -f infra/docker-compose.yml up -d; fi
 
 infra-down: ## [INFRA] Stop infrastructure containers
 	docker compose -f infra/docker-compose.yml down
